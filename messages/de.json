@@ -1151,6 +1151,7 @@
 	"smx_plan_missing": "Kein aktiver Tarif",
 	"smx_plan_missing_hint": "Aktiviere deinen Tarif auf streammux.stream, um zu schauen.",
 	"smx_plan_missing_managed": "Bitte die Person, die deinen Zugang verwaltet, ihn zu verlängern.",
+	"smx_play_waiting": "Stream wird gesucht…",
 	"smx_sign_in_description": "Melde dich mit deinem StreamMux-Konto an.",
 	"smx_start_failed": "StreamMux hat gerade keine funktionierende Version gefunden. Versuche es in ein paar Minuten noch einmal.",
 	"smx_unreachable": "StreamMux hat nicht geantwortet",

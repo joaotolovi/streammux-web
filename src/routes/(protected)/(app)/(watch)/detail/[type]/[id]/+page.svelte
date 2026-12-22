@@ -9,6 +9,7 @@
 	import EyeIcon from "@lucide/svelte/icons/eye";
 	import EyeOffIcon from "@lucide/svelte/icons/eye-off";
 	import FilmIcon from "@lucide/svelte/icons/film";
+	import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
 	import LockIcon from "@lucide/svelte/icons/lock";
 	import PlayIcon from "@lucide/svelte/icons/play";
 	import PlayCircleIcon from "@lucide/svelte/icons/play-circle";
@@ -212,6 +213,8 @@
 				: (resumeEpisode?.id ?? firstEpisode?.id ?? null),
 	);
 
+	const LONGEST_WAIT_MS = 45_000;
+
 	// Flips once the page has settled on its CTA target : the query below then
 	// warms the fan-out for the drawer and the player's handoff, once. A call
 	// from the timer itself isn't cached (no reactive context) and doubled it.
@@ -226,7 +229,7 @@
 		}
 		const timer = setTimeout(() => {
 			ctaWarmed = true;
-		}, 700);
+		}, 300);
 		return () => clearTimeout(timer);
 	});
 
@@ -236,6 +239,24 @@
 		ctaWarmed && ctaVideoId
 			? resolveStreams({ type, id: ctaVideoId })
 			: undefined,
+	);
+	// Play shows that StreamMux is looking and unlocks with its answer, so a
+	// press goes straight to the player. It never stays locked: past
+	// `LONGEST_WAIT_MS` a press goes on waiting in the player's own screen.
+	let waitedEnough = $state(false);
+	$effect(() => {
+		void ctaVideoId;
+		waitedEnough = false;
+		const timer = setTimeout(() => {
+			waitedEnough = true;
+		}, LONGEST_WAIT_MS);
+		return () => clearTimeout(timer);
+	});
+	const searching = $derived(
+		ctaVideoId !== null &&
+			!waitedEnough &&
+			!ctaStreamsResult?.current &&
+			!ctaStreamsResult?.error,
 	);
 	const noPlan = $derived(planMissing(ctaStreamsResult?.current?.streams));
 	// Back from the site with a plan, Play unlocks by itself.
@@ -446,6 +467,19 @@
                     >
                         <LockIcon data-icon="inline-start" />
                         {primaryLabel}
+                    </Button>
+                {:else if searching && primaryLabel}
+                    <Button
+                        size="lg"
+                        aria-disabled="true"
+                        aria-busy="true"
+                        class={`cursor-progress opacity-80 ${heroPrimary}`}
+                    >
+                        <LoaderCircleIcon
+                            data-icon="inline-start"
+                            class="animate-spin"
+                        />
+                        {m.smx_play_waiting()}
                     </Button>
                 {:else if primaryLabel}
                     <Button
