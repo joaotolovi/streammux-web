@@ -1,0 +1,46 @@
+node_modules
+
+# Output
+.output
+.vercel
+.netlify
+.wrangler
+/.svelte-kit
+/build
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*
+!.env.example
+!.env.test
+
+# Vite
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/.playwright/
+screens/
+
+# Vitest
+/coverage/
+
+# Local admin database (sign-in metrics + instance lock)
+/data/
+
+# Vale: packages are fetched by `vale sync` (the prek hook does it on first
+# run); only our own config is committed.
+/.vale/styles/*
+!/.vale/styles/config/
+.playwright-mcp/
+.hutch
+
+# paraglide plugin download cache
+project.inlang/cache/

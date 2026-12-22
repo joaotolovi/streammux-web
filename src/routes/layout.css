@@ -1,0 +1,521 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@plugin "@tailwindcss/forms";
+@plugin "@tailwindcss/typography";
+
+@custom-variant dark (&:is(.dark *));
+/* The vega components ask for `data-open:` / `data-closed:` / `data-checked:`, but
+   bits-ui marks state with `data-state`: without these no overlay animates and
+   no checkbox fills. */
+@custom-variant data-open (&:where([data-state="open"]));
+@custom-variant data-closed (&:where([data-state="closed"]));
+@custom-variant data-checked (&:where([data-state="checked"]));
+
+:root {
+	--radius: 0.625rem;
+	--background: oklch(1 0 0);
+	--foreground: oklch(0.145 0 0);
+	/* Glass : cards and popovers are translucent, and the `data-slot` rule in
+	   the base layer below blurs what's behind them. */
+	--card: oklch(1 0 0 / 62%);
+	--card-foreground: oklch(0.145 0 0);
+	--popover: oklch(1 0 0 / 78%);
+	/* The lit top edge of a glass surface. */
+	--glass-edge: oklch(1 0 0 / 70%);
+	--popover-foreground: oklch(0.145 0 0);
+	--primary: oklch(0.205 0 0);
+	--primary-foreground: oklch(0.985 0 0);
+	--secondary: oklch(0.97 0 0);
+	--secondary-foreground: oklch(0.205 0 0);
+	--muted: oklch(0.97 0 0);
+	/* 0.5, not shadcn's 0.556: muted text sits on faint tints here (pills,
+	   the ⌘K badge, a selected card), and 0.556 falls to ~4.1-4.3:1 on those,
+	   under AA's 4.5. Checked with axe in light mode. */
+	--muted-foreground: oklch(0.5 0 0);
+	--accent: oklch(0.97 0 0);
+	--accent-foreground: oklch(0.205 0 0);
+	/* Deeper than shadcn's 0.577: the destructive button is red text on a 10%
+	   red fill, which that value left at 3.98:1 (under AA). */
+	--destructive: oklch(0.51 0.21 27.325);
+	--warning: oklch(0.75 0.15 75);
+	--warning-foreground: oklch(0.47 0.11 60);
+	--border: oklch(0.922 0 0);
+	--input: oklch(0.922 0 0);
+	--ring: oklch(0.708 0 0);
+	--chart-1: oklch(0.646 0.222 41.116);
+	--chart-2: oklch(0.6 0.118 184.704);
+	--chart-3: oklch(0.398 0.07 227.392);
+	--chart-4: oklch(0.828 0.189 84.429);
+	--chart-5: oklch(0.769 0.188 70.08);
+	--sidebar: oklch(0.985 0 0);
+	--sidebar-foreground: oklch(0.145 0 0);
+	--sidebar-primary: oklch(0.205 0 0);
+	--sidebar-primary-foreground: oklch(0.985 0 0);
+	--sidebar-accent: oklch(0.97 0 0);
+	--sidebar-accent-foreground: oklch(0.205 0 0);
+	--sidebar-border: oklch(0.922 0 0);
+	--sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+	--background: oklch(0.145 0 0);
+	--foreground: oklch(0.985 0 0);
+	--card: oklch(0.205 0 0 / 55%);
+	--card-foreground: oklch(0.985 0 0);
+	--popover: oklch(0.24 0 0 / 72%);
+	--glass-edge: oklch(1 0 0 / 9%);
+	--popover-foreground: oklch(0.985 0 0);
+	--primary: oklch(0.922 0 0);
+	--primary-foreground: oklch(0.205 0 0);
+	--secondary: oklch(0.269 0 0);
+	--secondary-foreground: oklch(0.985 0 0);
+	--muted: oklch(0.269 0 0);
+	--muted-foreground: oklch(0.708 0 0);
+	--accent: oklch(0.371 0 0);
+	--accent-foreground: oklch(0.985 0 0);
+	--destructive: oklch(0.704 0.191 22.216);
+	--warning: oklch(0.75 0.15 75);
+	--warning-foreground: oklch(0.86 0.13 82);
+	--border: oklch(1 0 0 / 10%);
+	--input: oklch(1 0 0 / 15%);
+	--ring: oklch(0.556 0 0);
+	--chart-1: oklch(0.488 0.243 264.376);
+	--chart-2: oklch(0.696 0.17 162.48);
+	--chart-3: oklch(0.769 0.188 70.08);
+	--chart-4: oklch(0.627 0.265 303.9);
+	--chart-5: oklch(0.645 0.246 16.439);
+	--sidebar: oklch(0.205 0 0);
+	--sidebar-foreground: oklch(0.985 0 0);
+	--sidebar-primary: oklch(0.488 0.243 264.376);
+	--sidebar-primary-foreground: oklch(0.985 0 0);
+	--sidebar-accent: oklch(0.269 0 0);
+	--sidebar-accent-foreground: oklch(0.985 0 0);
+	--sidebar-border: oklch(1 0 0 / 10%);
+	--sidebar-ring: oklch(0.439 0 0);
+}
+
+/* Accent colour : drives --primary / --ring in both light and dark.
+   "neutral" needs no rule (inherits the grayscale default). */
+[data-accent="blue"] {
+	--primary: oklch(0.55 0.2 255);
+	--primary-foreground: oklch(0.985 0 0);
+	--ring: oklch(0.55 0.2 255);
+	--sidebar-primary: oklch(0.55 0.2 255);
+	--sidebar-ring: oklch(0.55 0.2 255);
+}
+[data-accent="violet"] {
+	--primary: oklch(0.54 0.22 293);
+	--primary-foreground: oklch(0.985 0 0);
+	--ring: oklch(0.54 0.22 293);
+	--sidebar-primary: oklch(0.54 0.22 293);
+	--sidebar-ring: oklch(0.54 0.22 293);
+}
+[data-accent="green"] {
+	--primary: oklch(0.6 0.15 155);
+	--primary-foreground: oklch(0.985 0 0);
+	--ring: oklch(0.6 0.15 155);
+	--sidebar-primary: oklch(0.6 0.15 155);
+	--sidebar-ring: oklch(0.6 0.15 155);
+}
+[data-accent="rose"] {
+	--primary: oklch(0.58 0.22 12);
+	--primary-foreground: oklch(0.985 0 0);
+	--ring: oklch(0.58 0.22 12);
+	--sidebar-primary: oklch(0.58 0.22 12);
+	--sidebar-ring: oklch(0.58 0.22 12);
+}
+[data-accent="amber"] {
+	--primary: oklch(0.75 0.15 75);
+	--primary-foreground: oklch(0.2 0.02 75);
+	--ring: oklch(0.75 0.15 75);
+	--sidebar-primary: oklch(0.75 0.15 75);
+	--sidebar-ring: oklch(0.75 0.15 75);
+}
+[data-accent="cyan"] {
+	--primary: oklch(0.62 0.12 210);
+	--primary-foreground: oklch(0.15 0.02 210);
+	--ring: oklch(0.62 0.12 210);
+	--sidebar-primary: oklch(0.62 0.12 210);
+	--sidebar-ring: oklch(0.62 0.12 210);
+}
+
+/* AMOLED : pure-black surfaces, only meaningful under .dark. Opaque on
+   purpose : a translucent near-black over black is the same black, minus the
+   point of the mode. */
+.dark[data-amoled="true"],
+.dark [data-amoled="true"] {
+	--background: oklch(0 0 0);
+	--card: oklch(0.045 0 0);
+	--popover: oklch(0.045 0 0);
+	--secondary: oklch(0.1 0 0);
+	--muted: oklch(0.1 0 0);
+	--accent: oklch(0.14 0 0);
+	--border: oklch(1 0 0 / 7%);
+	--input: oklch(1 0 0 / 10%);
+	--sidebar: oklch(0 0 0);
+}
+
+@theme inline {
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-warning: var(--warning);
+	--color-warning-foreground: var(--warning-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-chart-1: var(--chart-1);
+	--color-chart-2: var(--chart-2);
+	--color-chart-3: var(--chart-3);
+	--color-chart-4: var(--chart-4);
+	--color-chart-5: var(--chart-5);
+	--color-sidebar: var(--sidebar);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar-primary: var(--sidebar-primary);
+	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+	--color-sidebar-border: var(--sidebar-border);
+	--color-sidebar-ring: var(--sidebar-ring);
+}
+
+/* The player's controls and overlays stay over a 16:9 frame centred in the
+   viewport, so an ultrawide screen doesn't fling them to its edges. A phone on
+   its side is as wide, but there the edges are where the thumbs are. */
+@utility player-frame {
+	margin-inline: auto;
+	max-width: calc(100dvh * 16 / 9);
+	@media (pointer: coarse) and (orientation: landscape) {
+		max-width: none;
+	}
+}
+
+/* A frosted surface for hand-written chrome (header, drawers, palette). The
+   shadcn primitives get the same treatment from the `data-slot` rule in the
+   base layer, so their own classes stay untouched. */
+@utility glass {
+	background-color: color-mix(in oklch, var(--background) 72%, transparent);
+	backdrop-filter: blur(24px) saturate(1.5);
+	box-shadow:
+		inset 0 1px 0 var(--glass-edge),
+		0 0 0 1px color-mix(in oklch, var(--foreground) 9%, transparent),
+		0 24px 60px -24px rgb(0 0 0 / 0.45);
+}
+
+/* Accent-coloured small text (section headings): the raw accent sits near
+   mid-lightness, too faint for 4.5:1 on either theme, so it leans toward the
+   foreground : lighter on dark, darker on light. */
+@utility text-accent-label {
+	color: color-mix(in oklch, var(--primary) 60%, var(--foreground));
+}
+
+/* Frosts a translucent button sitting over imagery (hero / detail actions). */
+@utility glass-button {
+	backdrop-filter: blur(12px) saturate(1.5);
+	--tw-inset-shadow: inset 0 1px 0 var(--glass-edge);
+}
+
+@utility scrollbar-thin {
+	scrollbar-width: thin;
+}
+
+@utility no-scrollbar {
+	scrollbar-width: none;
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+/* Cinematic slow push-in for hero backdrops. */
+@utility animate-hero-zoom {
+	animation: nuvio-hero-zoom 24s ease-out forwards;
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
+@keyframes nuvio-hero-zoom {
+	from {
+		transform: scale(1.09);
+	}
+	to {
+		transform: scale(1);
+	}
+}
+
+/* Slowly drifting colour clouds behind hero / auth surfaces. Three phases so the
+   blobs never sync up. Motion off under prefers-reduced-motion. */
+@utility aurora-a {
+	animation: nuvio-aurora-a 28s ease-in-out infinite alternate;
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+@utility aurora-b {
+	animation: nuvio-aurora-b 34s ease-in-out infinite alternate;
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+@utility aurora-c {
+	animation: nuvio-aurora-c 40s ease-in-out infinite alternate;
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
+@keyframes nuvio-aurora-a {
+	from {
+		transform: translate3d(0, 0, 0) scale(1);
+	}
+	to {
+		transform: translate3d(12%, 8%, 0) scale(1.15);
+	}
+}
+@keyframes nuvio-aurora-b {
+	from {
+		transform: translate3d(0, 0, 0) scale(1.1);
+	}
+	to {
+		transform: translate3d(-10%, -6%, 0) scale(1);
+	}
+}
+@keyframes nuvio-aurora-c {
+	from {
+		transform: translate3d(0, 0, 0) scale(1);
+	}
+	to {
+		transform: translate3d(-8%, 10%, 0) scale(1.2);
+	}
+}
+
+/* Gentle breathing pulse for a loading title treatment. */
+@utility animate-soft-pulse {
+	animation: nuvio-soft-pulse 1.9s ease-in-out infinite;
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
+@keyframes nuvio-soft-pulse {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0.35;
+	}
+}
+
+/* Player loading mark: the brand mark breathing : scale + opacity + a soft
+   glow, all with a floor well above zero so it never dips to invisible and
+   reads as a plain static button at a glance (the failure mode of the
+   previous fade-to-nothing ring animation this replaced). */
+@utility animate-loading-mark {
+	animation: nuvio-loading-mark 1.8s ease-in-out infinite;
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
+@keyframes nuvio-loading-mark {
+	0%,
+	100% {
+		transform: scale(0.94);
+		opacity: 0.82;
+		filter: drop-shadow(0 0 0 transparent);
+	}
+	50% {
+		transform: scale(1.06);
+		opacity: 1;
+		filter: drop-shadow(
+			0 0 18px color-mix(in oklch, var(--primary) 55%, transparent)
+		);
+	}
+}
+
+/* Skips layout/paint/render for off-screen grid items : a virtual-list-grade
+   win for long catalogs without a windowing library, since these pages scroll
+   the window rather than a fixed-height viewport. `contain-intrinsic-size` is
+   only a first-paint guess for a never-shown card (2:3 poster + title lines);
+   the browser remembers the real size once it has actually been rendered. */
+@utility content-auto {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 340px;
+}
+
+/* Shimmering loading placeholder : replaces bare animate-pulse. */
+@utility skeleton {
+	position: relative;
+	overflow: hidden;
+	background-color: var(--muted);
+	&::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		transform: translateX(-100%);
+		background: linear-gradient(
+			90deg,
+			transparent,
+			color-mix(in oklch, var(--foreground) 9%, transparent),
+			transparent
+		);
+		animation: nuvio-shimmer 1.5s infinite;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		&::after {
+			animation: none;
+		}
+	}
+}
+
+@keyframes nuvio-shimmer {
+	100% {
+		transform: translateX(100%);
+	}
+}
+
+@layer base {
+	/* The auth split screen is full-bleed and never scrolls on desktop: no empty gutter. */
+	html:has([data-auth-screen]) {
+		scrollbar-gutter: auto;
+	}
+	* {
+		@apply border-border outline-ring/50;
+	}
+	html {
+		scroll-behavior: smooth;
+		scrollbar-gutter: stable;
+		/* The app shell's top padding : the fixed header plus the notch / status
+		   bar (`viewport-fit=cover`). Full-bleed heroes pull back up by the same
+		   amount, so the two can't drift apart. */
+		--shell-top: calc(5rem + env(safe-area-inset-top));
+		/* What the mobile tab bar covers, home indicator included. */
+		--tab-bar: calc(4rem + env(safe-area-inset-bottom));
+		/* Toasts clear the tab bar wherever it shows (below `md`), which is
+		   wider than svelte-sonner's own 600px mobile breakpoint. */
+		--toast-bottom: calc(var(--tab-bar) + 2rem);
+		@media (width >= 48rem) {
+			--toast-bottom: 1.5rem;
+		}
+		/* Native-app touch feel: no grey flash on tap, no double-tap-zoom delay. */
+		-webkit-tap-highlight-color: transparent;
+		touch-action: manipulation;
+	}
+	body {
+		@apply bg-background text-foreground;
+		text-rendering: optimizelegibility;
+	}
+	/* Installed, it's an app : no rubber-band / pull-to-refresh past the edges. */
+	@media (display-mode: standalone) {
+		html,
+		body {
+			overscroll-behavior-y: none;
+		}
+	}
+	/* Grayscale smoothing only where the pixels are dense enough to carry it.
+	   On a standard-density screen it strips macOS's stem darkening and text
+	   turns thin and jagged; there the system default reads better. */
+	@media (min-resolution: 2dppx) {
+		body {
+			-webkit-font-smoothing: antialiased;
+		}
+	}
+
+	::selection {
+		background-color: color-mix(in oklch, var(--primary) 40%, transparent);
+	}
+
+	button,
+	input {
+		@apply cursor-pointer;
+	}
+
+	/* Glass for the shadcn primitives, from their `data-slot` hooks rather than
+	   an edit to the CLI-managed components. The translucent --card / --popover
+	   tokens do the tint; this adds the blur and the lit top edge, which
+	   composes with whatever ring / shadow utility the component already has.
+	   In the base layer, so an instance's own classes still win. */
+	[data-slot="card"],
+	[data-slot="dialog-content"],
+	[data-slot="dropdown-menu-content"],
+	[data-slot="dropdown-menu-sub-content"],
+	[data-slot="context-menu-content"],
+	[data-slot="context-menu-sub-content"],
+	[data-slot="select-content"],
+	[data-sonner-toast] {
+		backdrop-filter: blur(24px) saturate(1.5);
+		--tw-inset-shadow: inset 0 1px 0 var(--glass-edge);
+	}
+
+	/* A bottom sheet runs edge to edge into the rounded corners and the home
+	   indicator : keep its content inside the safe area. */
+	[data-slot="drawer-content"] {
+		padding-bottom: max(1rem, env(safe-area-inset-bottom));
+		padding-left: env(safe-area-inset-left);
+		padding-right: env(safe-area-inset-right);
+	}
+
+	/* The "vega" style leaves the select list's inset to a stylesheet the CLI
+	   doesn't ship: without it the highlight runs edge to edge. */
+	[data-slot="select-content"] {
+		padding: 0.25rem;
+		border-radius: calc(var(--radius) + 2px);
+	}
+}
+
+/* Toasts in the app's glass rather than sonner's own cards, the status on the
+   icon only, like accents elsewhere. Unlayered, and set on the toast itself:
+   sonner's stylesheet is unlayered too, and its colours sit inline on the
+   toaster. */
+[data-sonner-toaster] [data-sonner-toast] {
+	--border-radius: 1.25rem;
+	--normal-bg: color-mix(in oklch, var(--background) 72%, transparent);
+	--normal-border: color-mix(in oklch, var(--foreground) 9%, transparent);
+	--normal-text: var(--foreground);
+	backdrop-filter: blur(24px) saturate(1.5);
+	box-shadow:
+		inset 0 1px 0 var(--glass-edge),
+		0 24px 60px -24px rgb(0 0 0 / 0.45);
+}
+[data-sonner-toast][data-type="success"] [data-icon] {
+	color: oklch(0.72 0.17 155);
+}
+[data-sonner-toast][data-type="error"] [data-icon] {
+	color: var(--destructive);
+}
+[data-sonner-toast][data-type="warning"] [data-icon] {
+	color: oklch(0.8 0.15 75);
+}
+[data-sonner-toast][data-type="info"] [data-icon] {
+	color: var(--primary);
+}
+
+/* The drawer's drag handle comes in `bg-muted`, which vanishes on a black
+   sheet: tint it from the foreground so it reads as draggable. Unlayered to
+   win over the CLI-managed component's utility class. */
+[data-slot="drawer-content"] > div:first-child:empty {
+	background-color: color-mix(in oklch, var(--foreground) 28%, transparent);
+}
+
+/* Sheets carry long lists of text over busy artwork: nearly opaque, with the
+   blur behind only as a hint. */
+[data-slot="drawer-content"] {
+	background-color: color-mix(in oklch, var(--background) 94%, transparent);
+}

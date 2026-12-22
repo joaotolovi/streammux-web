@@ -1,0 +1,720 @@
+<script lang="ts">
+	import {
+		BookmarkCheckIcon,
+		BookmarkIcon,
+		BookmarkOffIcon,
+	} from "@lucide/svelte";
+	import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
+	import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+	import InfoIcon from "@lucide/svelte/icons/info";
+	import PlayIcon from "@lucide/svelte/icons/play";
+	import SparklesIcon from "@lucide/svelte/icons/sparkles";
+	import { cubicOut } from "svelte/easing";
+	import { fly } from "svelte/transition";
+	import { toast } from "svelte-sonner";
+	import type { HomeRow } from "#lib/addons/catalog-queries.js";
+	import type { MetaPreview } from "#lib/addons/index.js";
+	import QueryError from "#lib/components/feedback/query-error.svelte";
+	import ContinueWatchingCard from "#lib/components/media/continue-watching-card.svelte";
+	import MediaHero, {
+		heroPrimary,
+		heroSecondary,
+	} from "#lib/components/media/hero.svelte";
+	import MediaRow from "#lib/components/media/row.svelte";
+	import { Button } from "#lib/components/ui/button/index.js";
+	import { reduced } from "#lib/core/motion.js";
+	import { streamed } from "#lib/core/stream.svelte.js";
+	import {
+		type CachedHome,
+		readHomeCache,
+		writeHomeCache,
+	} from "#lib/home/home-cache.js";
+	import { m } from "#lib/i18n/index.js";
+	import { catalogTitles } from "#lib/settings/home-layout.js";
+	import { sync } from "#lib/sync/store.svelte.js";
+	import { syncOwner } from "#lib/sync/types.js";
+	import { cn } from "#lib/utils.js";
+	import {
+		CONTINUE_WATCHING_LIMIT,
+		resumeName,
+	} from "#lib/watch/continue-watching.js";
+	import type { ResumeRow } from "#lib/watch/watch-data.js";
+	import { browser } from "$app/env";
+	import { invalidateAll } from "$app/navigation";
+	import { resolve } from "$app/paths";
+
+	let { data } = $props();
+
+	// `data.*` can be briefly undefined during a `forkPreloads` speculative
+	// render : read every field defensively.
+	const profileName = $derived(data.profile?.name ?? "");
+
+	// `data.library` / `data.resume` stream in from the server load (unawaited
+	// promises) so the shell paints instantly. The sync store takes over as the
+	// live source the moment it's authoritative, so a brief empty value is fine.
+	const libraryStream = streamed(() => data.library, []);
+	const resumeStream = streamed(() => data.resume, []);
+	const ssrLibrary = $derived(libraryStream.current);
+
+	// The last home this device showed, painted right after mount (never during
+	// hydration : the server rendered skeletons) and replaced as fresh data lands.
+	const owner = $derived(
+		data.accountKey && data.profile
+			? syncOwner(data.accountKey, data.profile.profile_index)
+			: null,
+	);
+	let cached = $state<CachedHome | null>(null);
+	$effect(() => {
+		cached = owner ? readHomeCache(owner) : null;
+	});
+
+	const ssrResume = $derived(
+		resumeStream.ready ? resumeStream.current : (cached?.resume ?? []),
+	);
+
+	// Titles the viewer removed from the row this session. `sync.clearProgress`
+	// drops the underlying API row, but the SSR / store snapshot still carries it
+	// until the next pull : filter those out here.
+	let dismissed = $state(new Set<string>());
+	function dismiss(id: string) {
+		dismissed = new Set(dismissed).add(id);
+	}
+
+	// Continue-watching. The load ships rows already joined to addon meta (name
+	// / art, with a finished series episode rolled forward to the next one);
+	// the local store is the live source once authoritative. Meta falls back to
+	// the library mirror, then to the card's own fallback art.
+	const enrichedById = $derived(
+		new Map(ssrResume.map((item) => [item.id, item])),
+	);
+
+	interface ResumeBase {
+		id: string;
+		type: "movie" | "series";
+		videoId: string;
+		season: number | null;
+		episode: number | null;
+		progress: number;
+		remainingMs: number;
+		lastWatched: number;
+	}
+
+	// The in-progress rows before enrichment: the local store when it's
+	// authoritative, otherwise the SSR payload (ordered, so `-index` keeps order).
+	function baseResumeRows(): Map<string, ResumeBase> {
+		const base = new Map<string, ResumeBase>();
+		if (sync.authoritative) {
+			for (const row of sync.progress) {
+				if (row.duration <= 60_000 || row.position >= row.duration * 0.9) {
+					continue;
+				}
+				const existing = base.get(row.contentId);
+				if (existing && existing.lastWatched >= row.lastWatched) {
+					continue;
+				}
+				base.set(row.contentId, {
+					id: row.contentId,
+					type: row.contentType,
+					videoId: row.videoId,
+					season: row.season,
+					episode: row.episode,
+					progress: row.position / row.duration,
+					remainingMs: Math.max(0, row.duration - row.position),
+					lastWatched: row.lastWatched,
+				});
+			}
+			return base;
+		}
+		for (const [index, row] of (ssrResume ?? []).entries()) {
+			base.set(row.id, {
+				id: row.id,
+				type: row.type,
+				videoId: row.videoId,
+				season: row.season,
+				episode: row.episode,
+				progress: row.progress,
+				remainingMs: row.remainingMs,
+				lastWatched: -index,
+			});
+		}
+		return base;
+	}
+
+	// Merge a base row with the enriched-query hit, the library mirror and (for
+	// the name) the history mirror, in that order of preference, down to the
+	// card's own fallback art.
+	function resumeCard(entry: ResumeBase): ResumeRow {
+		const rich = enrichedById.get(entry.id);
+		const lib = sync.library.find((record) => record.contentId === entry.id);
+		const seen = sync.history.find(
+			(record) =>
+				record.contentId === entry.id && record.title !== record.contentId,
+		);
+		return {
+			id: entry.id,
+			type: entry.type,
+			name: resumeName(entry.id, rich?.name, lib?.name, seen?.title),
+			poster: rich?.poster ?? lib?.poster ?? null,
+			background: rich?.background ?? lib?.background ?? lib?.poster ?? null,
+			logo: rich?.logo ?? null,
+			videoId: rich?.videoId ?? entry.videoId,
+			season: rich?.season ?? entry.season,
+			episode: rich?.episode ?? entry.episode,
+			episodeTitle: rich?.episodeTitle ?? null,
+			progress: rich?.progress ?? entry.progress,
+			remainingMs: rich?.remainingMs ?? entry.remainingMs,
+		};
+	}
+
+	const resume = $derived.by<ResumeRow[]>(() => {
+		const cards = new Map<string, ResumeRow>();
+
+		for (const entry of [...baseResumeRows().values()].sort(
+			(a, b) => b.lastWatched - a.lastWatched,
+		)) {
+			if (!dismissed.has(entry.id)) {
+				cards.set(entry.id, resumeCard(entry));
+			}
+		}
+
+		// A finished series that rolled forward to its next episode: `progress` is
+		// now 0 so it isn't "in progress" locally : the load's resolved rows are
+		// its only source.
+		for (const item of ssrResume) {
+			if (!(cards.has(item.id) || dismissed.has(item.id))) {
+				cards.set(item.id, item);
+			}
+		}
+
+		// One card per show: the same series can carry progress under two id
+		// namespaces (e.g. mal + kitsu) resolving to one videoId, and a title
+		// can hold a second id from another provider entirely. Collapse to the
+		// newest row per show identity (series: videoId without the episode
+		// suffix; movies: the id itself). Rows arrive newest-first, so the
+		// first sighting wins.
+		const seenShows = new Set<string>();
+		return [...cards.values()]
+			.filter((item) => {
+				if (item.progress >= 0.9) {
+					return false;
+				}
+				const vid = item.videoId ?? "";
+				const show =
+					item.type === "series" && vid.includes(":")
+						? vid.slice(0, vid.lastIndexOf(":"))
+						: vid || item.id;
+				const key = `${item.type}:${show}`;
+				if (seenShows.has(key)) {
+					return false;
+				}
+				seenShows.add(key);
+				return true;
+			})
+			.slice(0, CONTINUE_WATCHING_LIMIT);
+	});
+
+	// The "My library" row reads the local store once it's authoritative so an
+	// add/remove (incl. a right-click action on any poster) reflects instantly —
+	// unless the store is authoritative-but-empty over a non-empty SSR payload.
+	const library = $derived(
+		sync.authoritative &&
+			(sync.library.length > 0 || (ssrLibrary ?? []).length === 0)
+			? sync.library.map((record) => ({
+					id: record.contentId,
+					type: record.contentType,
+					name: record.name,
+					poster: record.poster ?? undefined,
+					releaseInfo: record.releaseInfo ?? undefined,
+					imdbRating: record.imdbRating ?? undefined,
+				}))
+			: (ssrLibrary ?? []),
+	);
+
+	// Catalog rows are fetched by the load and streamed down with the page: the
+	// headers first, then each row's titles as its own addon answers. Until the
+	// headers land, the cached feed stands in; a row still out shows its cached
+	// titles, else a skeleton. `fresh` is keyed by row and filled as each settles.
+	const rowsStream = streamed(
+		() => data.rows,
+		null as Awaited<typeof data.rows>,
+	);
+	const rowsLoading = $derived(!(rowsStream.ready || cached));
+	const rowsFailed = $derived(rowsStream.ready && rowsStream.current === null);
+
+	type RowHeader = Omit<HomeRow, "metas">;
+	const rowKey = (row: RowHeader) => `${row.addonId}|${row.type}|${row.id}`;
+	let fresh = $state<Record<string, MetaPreview[]>>({});
+	$effect(() => {
+		for (const slot of rowsStream.current ?? []) {
+			void slot.metas.then((metas) => {
+				fresh[rowKey(slot)] = metas;
+			});
+		}
+	});
+
+	const headers = $derived<RowHeader[]>(
+		rowsStream.ready ? (rowsStream.current ?? []) : (cached?.rows ?? []),
+	);
+	const cachedMetas = $derived(
+		new Map((cached?.rows ?? []).map((row) => [rowKey(row), row.metas])),
+	);
+	// `metas` undefined: still out, with nothing cached for it.
+	const rows = $derived(
+		headers.map((header) => ({
+			...header,
+			metas: fresh[rowKey(header)] ?? cachedMetas.get(rowKey(header)),
+		})),
+	);
+	const rowsEmpty = $derived(
+		rowsStream.ready &&
+			headers.every((header) => fresh[rowKey(header)]?.length === 0),
+	);
+
+	// Once every row has settled, keep this feed for the next visit.
+	$effect(() => {
+		const slots = rowsStream.current;
+		const resumeRows = resumeStream.ready ? resumeStream.current : null;
+		const key = owner;
+		if (!(key && slots && resumeRows)) {
+			return;
+		}
+		void Promise.all(
+			slots.map(async ({ addonId, addonName, type, id, title, metas }) => ({
+				addonId,
+				addonName,
+				type,
+				id,
+				title,
+				metas: await metas,
+			})),
+		).then((settled) =>
+			writeHomeCache(key, {
+				rows: settled.filter((row) => row.metas.length > 0),
+				resume: resumeRows,
+			}),
+		);
+	});
+
+	// Spotlight carousel: picked once, from whichever of the top rows land first
+	// (cached ones included), so the shuffle stays stable across re-renders.
+	let spotlights = $state<MetaPreview[]>([]);
+	const heroPending = $derived(
+		rowsLoading ||
+			(spotlights.length === 0 &&
+				rows.slice(0, 4).some((row) => row.metas === undefined)),
+	);
+	$effect(() => {
+		if (spotlights.length > 0) {
+			return;
+		}
+		const seen = new Set<string>();
+		const candidates = rows
+			.slice(0, 4)
+			.flatMap((row) => row.metas ?? [])
+			.filter((meta) => {
+				if (!meta.background || seen.has(meta.id)) {
+					return false;
+				}
+				seen.add(meta.id);
+				return true;
+			});
+		// Writing `[]` here would re-trigger this effect (it reads `spotlights`).
+		if (candidates.length === 0) {
+			return;
+		}
+		for (let i = candidates.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+		}
+		spotlights = candidates.slice(0, 6);
+	});
+
+	// Auto-advancing featured carousel. `heroDir` drives the slide direction of
+	// the transition (1 = new slide enters from the right, -1 = from the left).
+	let heroIndex = $state(0);
+	let heroDir = $state<1 | -1>(1);
+	let heroPaused = $state(false);
+	const HERO_SLIDE = 60;
+
+	function goToHero(index: number) {
+		const count = spotlights.length;
+		if (count === 0) {
+			return;
+		}
+		heroDir = index === heroIndex ? heroDir : index > heroIndex ? 1 : -1;
+		heroIndex = ((index % count) + count) % count;
+	}
+
+	$effect(() => {
+		if (heroIndex >= spotlights.length) {
+			heroIndex = 0;
+		}
+	});
+
+	$effect(() => {
+		const count = spotlights.length;
+		if (!browser || count < 2 || heroPaused) {
+			return;
+		}
+		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			return;
+		}
+		const timer = setInterval(() => {
+			heroDir = 1;
+			heroIndex = (heroIndex + 1) % count;
+		}, 8000);
+		return () => clearInterval(timer);
+	});
+
+	function stepHero(direction: 1 | -1) {
+		heroDir = direction;
+		const count = spotlights.length;
+		heroIndex = (heroIndex + direction + count) % count;
+	}
+
+	// Touch swipe : the arrow buttons are desktop-only (`hidden sm:flex`), so a
+	// touch viewer's only way to step the carousel is otherwise the dots.
+	let swipeStartX = 0;
+	let swipeStartY = 0;
+	let swiping = false;
+	const SWIPE_THRESHOLD = 40;
+
+	function onHeroPointerDown(event: PointerEvent) {
+		if (event.pointerType !== "touch") {
+			return;
+		}
+		swiping = true;
+		swipeStartX = event.clientX;
+		swipeStartY = event.clientY;
+	}
+
+	function onHeroPointerUp(event: PointerEvent) {
+		if (!swiping) {
+			return;
+		}
+		swiping = false;
+		const dx = event.clientX - swipeStartX;
+		const dy = event.clientY - swipeStartY;
+		// Mostly-vertical drags (scrolling the page) don't count as a swipe.
+		if (Math.abs(dx) < SWIPE_THRESHOLD || Math.abs(dx) < Math.abs(dy) * 1.5) {
+			return;
+		}
+		if (spotlights.length < 2) {
+			return;
+		}
+		stepHero(dx < 0 ? 1 : -1);
+	}
+
+	const spotlight = $derived(spotlights[heroIndex] ?? null);
+
+	const spotlightHref = $derived(
+		spotlight
+			? resolve(
+					`detail/${encodeURIComponent(spotlight.type)}/${encodeURIComponent(spotlight.id)}`,
+				)
+			: "",
+	);
+
+	const spotlightRating = $derived(
+		spotlight
+			? typeof spotlight.imdbRating === "number"
+				? spotlight.imdbRating.toFixed(1)
+				: spotlight.imdbRating || null
+			: null,
+	);
+
+	const spotlightType = $derived(
+		spotlight?.type === "series" ? "series" : "movie",
+	);
+	const spotlightInLibrary = $derived(
+		Boolean(
+			spotlight &&
+				sync.authoritative &&
+				sync.isInLibrary(spotlightType, spotlight.id),
+		),
+	);
+
+	function toggleSpotlightLibrary() {
+		if (!spotlight) {
+			return;
+		}
+		const removing = spotlightInLibrary;
+		sync.toggleLibrary({
+			contentId: spotlight.id,
+			contentType: spotlightType,
+			remove: removing,
+			name: spotlight.name,
+			poster: spotlight.poster ?? null,
+			background: spotlight.background ?? null,
+			description: spotlight.description ?? null,
+			releaseInfo: spotlight.releaseInfo ?? null,
+			imdbRating:
+				typeof spotlight.imdbRating === "number"
+					? spotlight.imdbRating
+					: Number(spotlight.imdbRating) || null,
+			genres: spotlight.genres,
+		});
+		toast.success(
+			removing
+				? m.library_removed_title({ title: spotlight.name })
+				: m.library_added_title({ title: spotlight.name }),
+		);
+	}
+
+	// Cinemeta exposes the same catalog id ("top" → "Popular") for both movie and
+	// series, so titles collide: `catalogTitles` suffixes the repeats.
+	const rowTitles = $derived(catalogTitles(headers));
+</script>
+
+<div class="flex flex-col gap-12">
+  <!-- Stable page heading : the hero title rotates, so a screen reader must not
+	     hear a changing movie name as the `h1`. -->
+  <h1 class="sr-only">{m.nav_home()}</h1>
+  {#if spotlight}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      role="group"
+      aria-roledescription={m.home_carousel()}
+      aria-label={m.home_featured_titles()}
+      onmouseenter={() => (heroPaused = true)}
+      onmouseleave={() => (heroPaused = false)}
+      onfocusin={() => (heroPaused = true)}
+      onfocusout={() => (heroPaused = false)}
+      onpointerdown={onHeroPointerDown}
+      onpointerup={onHeroPointerUp}
+      onpointercancel={() => (swiping = false)}
+      class="grid touch-pan-y *:col-start-1 *:row-start-1"
+    >
+      {#key spotlight.id}
+        <div
+          in:fly={reduced({
+            x: heroDir * HERO_SLIDE,
+            duration: 480,
+            easing: cubicOut,
+          })}
+          out:fly={reduced({
+            x: heroDir * -HERO_SLIDE,
+            duration: 360,
+            easing: cubicOut,
+          })}
+        >
+          <MediaHero
+            title={spotlight.name}
+            headingLevel={2}
+            logo={spotlight.logo}
+            background={spotlight.background}
+            poster={spotlight.poster}
+            eyebrow={m.home_featured()}
+            description={spotlight.description}
+            rating={spotlightRating}
+            year={spotlight.releaseInfo}
+            genres={spotlight.genres ?? []}
+          >
+            {#snippet actions()}
+              <Button size="lg" class={heroPrimary} href={spotlightHref}>
+                <PlayIcon data-icon="inline-start" class="fill-current" /> {m.home_watch_now()}
+              </Button>
+              <Button
+                size="lg"
+                class={`group ${heroSecondary}`}
+                variant="outline"
+                onclick={toggleSpotlightLibrary}
+              >
+                {#if spotlightInLibrary}
+                  <BookmarkIcon
+                    data-icon="inline-start"
+                    class="block group-hover:hidden"
+                  />
+                  <BookmarkOffIcon
+                    class="hidden group-hover:block"
+                    data-icon="inline-start"
+                  />
+                  {m.home_remove_from_library()}
+                {:else}
+                  <BookmarkIcon
+                    class="block group-hover:hidden"
+                    data-icon="inline-start"
+                  />
+                  <BookmarkCheckIcon
+                    class="hidden group-hover:block"
+                    data-icon="inline-start"
+                  />
+                  {m.library_add()}
+                {/if}
+              </Button>
+              <Button size="lg" variant="outline" class={heroSecondary} href={spotlightHref}>
+                <InfoIcon data-icon="inline-start" />
+                {m.home_more_info()}
+              </Button>
+            {/snippet}
+
+            {#snippet overlay()}
+              {#if spotlights.length > 1}
+                <div class="absolute right-6 bottom-6 flex items-center gap-3">
+                  <div class="flex gap-1.5">
+                    {#each spotlights as item, index (item.id)}
+                      <button
+                        type="button"
+                        aria-label={m.home_show_title({ title: item.name })}
+                        aria-current={index === heroIndex ? "true" : undefined}
+                        onclick={() => goToHero(index)}
+                        class={cn(
+                          "h-1.5 rounded-full transition-all",
+                          index === heroIndex
+                            ? "w-6 bg-primary"
+                            : "w-1.5 bg-foreground/30 hover:bg-foreground/50",
+                        )}
+                      ></button>
+                    {/each}
+                  </div>
+                  <div class="hidden gap-1 sm:flex">
+                    <button
+                      type="button"
+                      aria-label={m.home_previous_featured()}
+                      onclick={() => stepHero(-1)}
+                      class="flex size-8 items-center justify-center rounded-full glass transition hover:bg-background"
+                    >
+                      <ChevronLeftIcon class="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={m.home_next_featured()}
+                      onclick={() => stepHero(1)}
+                      class="flex size-8 items-center justify-center rounded-full glass transition hover:bg-background"
+                    >
+                      <ChevronRightIcon class="size-4" />
+                    </button>
+                  </div>
+                </div>
+              {/if}
+            {/snippet}
+          </MediaHero>
+        </div>
+      {/key}
+    </div>
+  {:else if heroPending}
+    <!-- Same box as `media-hero.svelte` so the row below doesn't jump when
+		     the real hero paints. -->
+    <section
+      class="relative isolate mx-[calc(50%-50vw)] -mt-(--shell-top) mb-2 overflow-hidden"
+      aria-hidden="true"
+    >
+      <div
+        class="absolute inset-0 -z-10 bg-linear-to-br from-muted/60 to-background"
+      ></div>
+      <div
+        class="mx-auto flex items-end gap-8 px-6 pt-32 pb-12 max-md:min-h-[88svh] lg:min-h-[72vh] lg:pb-14"
+      >
+        <div class="hidden w-52 shrink-0 lg:block">
+          <div class="skeleton aspect-2/3 w-full rounded-2xl"></div>
+        </div>
+        <div class="flex w-full max-w-2xl flex-col gap-4">
+          <div class="skeleton h-4 w-24 rounded"></div>
+          <div class="skeleton h-12 w-2/3 rounded-lg lg:h-16"></div>
+          <div class="skeleton h-4 w-40 rounded"></div>
+          <div class="skeleton h-16 w-full max-w-xl rounded-lg"></div>
+          <div class="mt-2 flex gap-3">
+            <div class="skeleton h-11 w-32 rounded-md"></div>
+            <div class="skeleton h-11 w-36 rounded-md"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  {:else}
+    <h2 class="text-3xl font-bold tracking-tight">
+      {m.home_welcome_back({ name: profileName })}
+    </h2>
+  {/if}
+
+  <div class="relative flex flex-col gap-12">
+
+    {#if resume.length > 0}
+      <section class="flex flex-col gap-3">
+        <h2 class="text-xl font-semibold tracking-tight">{m.home_continue_watching()}</h2>
+        <div
+          class="no-scrollbar -mx-2 max-sm:-mx-6 flex gap-4 overflow-x-auto scroll-smooth px-2 max-sm:px-6 pt-1 pb-2"
+        >
+          <!-- Keyed by content id: the same series can be tracked under two id
+               namespaces (e.g. mal + kitsu) resolving to one videoId, and a
+               type:videoId key then collides (each_key_duplicate). -->
+          {#each resume as item (item.id)}
+            <ContinueWatchingCard {item} onClear={dismiss} />
+          {/each}
+        </div>
+      </section>
+    {/if}
+
+    {#if library.length > 0}
+      <MediaRow title={m.home_my_library()} items={library} href={resolve("library")} />
+    {/if}
+
+    {#if rowsFailed}
+      <QueryError
+        message={m.home_rows_failed()}
+        onRetry={() => invalidateAll()}
+      />
+    {:else if rowsLoading}
+      {#each { length: 4 } as _row, index (index)}
+        <section class="flex flex-col gap-3">
+          <div class="skeleton h-6 w-40 rounded"></div>
+          <div class="no-scrollbar -mx-2 max-sm:-mx-6 flex gap-4 overflow-hidden px-2 max-sm:px-6 py-1">
+            {#each { length: 8 } as _tile, tile (tile)}
+              <div class="flex w-40 shrink-0 flex-col gap-2.5 sm:w-44">
+                <div class="skeleton aspect-2/3 rounded-xl"></div>
+                <div class="skeleton h-3.5 w-3/4 rounded"></div>
+                <div class="skeleton h-3 w-2/5 rounded"></div>
+              </div>
+            {/each}
+          </div>
+        </section>
+      {/each}
+    {:else if rowsEmpty}
+      <div class="py-6">
+        <div
+          class="mx-auto max-w-md rounded-2xl border border-border/60 bg-linear-to-b from-muted/40 to-transparent px-6 py-14 text-center"
+        >
+          <span
+            class="mx-auto flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground ring-1 ring-border"
+          >
+            <SparklesIcon class="size-7" />
+          </span>
+          <p class="mt-4 text-lg font-semibold tracking-tight">
+            {m.home_empty_title()}
+          </p>
+          <p class="mt-1 text-sm text-muted-foreground">
+            {m.home_empty_description()}
+          </p>
+
+          <Button href={resolve("settings/addons")} variant="outline" class="mt-4"
+            >{m.common_manage_addons()}</Button
+          >
+        </div>
+      </div>
+    {:else}
+      {#each rows as row, index (rowKey(row))}
+        {#if row.metas === undefined}
+          <section class="flex flex-col gap-3">
+            <h2 class="text-xl font-semibold tracking-tight">{rowTitles[index]}</h2>
+            <div class="no-scrollbar -mx-2 max-sm:-mx-6 flex gap-4 overflow-hidden px-2 max-sm:px-6 py-1">
+              {#each { length: 8 } as _tile, tile (tile)}
+                <div class="flex w-40 shrink-0 flex-col gap-2.5 sm:w-44">
+                  <div class="skeleton aspect-2/3 rounded-xl"></div>
+                  <div class="skeleton h-3.5 w-3/4 rounded"></div>
+                  <div class="skeleton h-3 w-2/5 rounded"></div>
+                </div>
+              {/each}
+            </div>
+          </section>
+        {:else if row.metas.length > 0}
+          <MediaRow
+            title={rowTitles[index]}
+            items={row.metas}
+            href={resolve(
+              `discover?c=${encodeURIComponent(`${row.addonId}|${row.type}|${row.id}`)}`,
+            )}
+          />
+        {/if}
+      {/each}
+    {/if}
+  </div>
+</div>
