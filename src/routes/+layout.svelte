@@ -5,10 +5,16 @@
 	import { Toaster } from "#lib/components/ui/sonner/index.js";
 	import { pageTitle } from "#lib/core/title.svelte.js";
 	import { theme } from "#lib/settings/theme.svelte.js";
+	import { rememberBrowser } from "#lib/streammux/measure.js";
 	import { browser } from "$app/env";
 	import { beforeNavigate, onNavigate } from "$app/navigation";
 
 	let { children } = $props();
+
+	// Before any search: every way into the app starts here.
+	$effect(() => {
+		void rememberBrowser().catch(() => undefined);
+	});
 
 	// Each page owns its title segment; clear it between pages so one that sets
 	// nothing shows the bare app name rather than the previous page's title.
@@ -35,7 +41,7 @@
 			.querySelector('meta[name="theme-color"]')
 			?.setAttribute(
 				"content",
-				mode.current === "light" ? "#ffffff" : amoled ? "#000000" : "#0a0a0a",
+				mode.current === "light" ? "#ffffff" : amoled ? "#000000" : "#050506",
 			);
 	});
 
@@ -96,7 +102,7 @@
 </svelte:head>
 
 <TopLoadingBar />
-<ModeWatcher />
+<ModeWatcher defaultMode="dark" />
 <Toaster
   closeButton
   offset={{ bottom: "var(--toast-bottom)" }}

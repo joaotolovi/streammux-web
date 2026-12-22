@@ -39,6 +39,13 @@ function params(message: Message): string[] {
 
 const base = load(settings.baseLocale);
 
+/**
+ * Catalogs that only cover the screens StreamMux shows: the rest (admin,
+ * add-on management, downloads, watch parties) is closed and falls back to
+ * the base language.
+ */
+const PARTIAL = new Set(["pt"]);
+
 describe("message catalogs", () => {
 	it("has a non-empty base catalog", () => {
 		expect(Object.keys(base).length).toBeGreaterThan(0);
@@ -47,9 +54,12 @@ describe("message catalogs", () => {
 	for (const locale of settings.locales) {
 		it(`${locale} has every key, with the same params`, () => {
 			const catalog = load(locale);
-			expect(Object.keys(catalog).sort()).toEqual(Object.keys(base).sort());
-			for (const [key, message] of Object.entries(base)) {
-				expect(params(catalog[key]), key).toEqual(params(message));
+			const keys = PARTIAL.has(locale)
+				? Object.keys(base).filter((key) => key in catalog)
+				: Object.keys(base);
+			expect(Object.keys(catalog).sort()).toEqual(keys.sort());
+			for (const key of keys) {
+				expect(params(catalog[key]), key).toEqual(params(base[key]));
 			}
 		});
 	}

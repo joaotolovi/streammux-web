@@ -29,7 +29,17 @@ describe("policy", () => {
 			customAllowed: false,
 			defaultBackend: null,
 		});
-		expect(policyOrDefault(null)).toEqual(backendPolicy(db));
+	});
+
+	it("signs in to StreamMux and nowhere else, whatever the database says", () => {
+		setCustomBackendsAllowed(db, true);
+		const policy = policyOrDefault(db);
+		expect(policy.customAllowed).toBe(false);
+		expect(policy.defaultBackend).toMatchObject({
+			url: "https://mystreamux.joaotolovi.com",
+			trusted: true,
+		});
+		expect(policyOrDefault(null)).toEqual(policy);
 	});
 
 	it("stores the toggle and a default backend that replaces the official one", () => {

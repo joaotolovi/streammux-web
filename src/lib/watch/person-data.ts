@@ -23,7 +23,7 @@ const WIKIDATA_API = "https://www.wikidata.org/w/api.php";
 const WIKIPEDIA_SUMMARY_API =
 	"https://en.wikipedia.org/api/rest_v1/page/summary";
 const WIKIMEDIA_USER_AGENT =
-	"NuvioWeb/1.0 (https://github.com/zedensix/nuvio-web)";
+	"StreamMuxWeb/1.0 (https://github.com/joaotolovi/streammux-web)";
 
 const REQUEST_TIMEOUT_MS = 6000;
 const MAX_JSON_BYTES = 2 * 1024 * 1024;

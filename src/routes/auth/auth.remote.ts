@@ -32,7 +32,6 @@ import {
 } from "#lib/nuvio/backend.js";
 import {
 	type AuthSession,
-	NUVIO_BASE_URL,
 	NuvioApiError,
 	NuvioClient,
 } from "#lib/nuvio/index.js";
@@ -70,10 +69,6 @@ async function backendOf(
 		return policy.defaultBackend;
 	}
 	const url = parseBackendUrl(data.backendUrl);
-	// The official API is always on offer, custom backends allowed or not.
-	if (url === NUVIO_BASE_URL) {
-		return null;
-	}
 	if (!policy.customAllowed) {
 		invalid(m.auth_error_backend_disallowed());
 	}

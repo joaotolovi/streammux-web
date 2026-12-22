@@ -11,12 +11,9 @@
 	import { getSettingsUpdate } from "#lib/settings/save-context.js";
 	import { theme } from "#lib/settings/theme.svelte.js";
 	import {
-		EXTERNAL_PLAYERS,
-		STREAM_QUALITIES,
 		SUBTITLE_COLORS,
 		type UiSettings,
 		UP_NEXT_SECONDS,
-		WATCH_REGIONS,
 	} from "#lib/settings/ui-settings.js";
 	import { cn } from "#lib/utils.js";
 	import { page } from "$app/state";
@@ -40,7 +37,6 @@
 	// the matching ISO 639-1 code). Capitalised: fr / es name them lowercase.
 	const locale = getLocale();
 	const languageNames = new Intl.DisplayNames([locale], { type: "language" });
-	const regionNames = new Intl.DisplayNames([locale], { type: "region" });
 	const capitalise = (text: string) =>
 		text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
 	const languages: Array<{ value: string; label: string }> = (
@@ -105,19 +101,6 @@
 			?.label ?? audioChoiceLabel(theme.current.audioLanguage),
 	);
 
-	const externalPlayerLabel = (player: UiSettings["externalPlayer"]) =>
-		({
-			browser: m.settings_external_player_browser(),
-			vlc: "VLC",
-			infuse: "Infuse",
-			outplayer: "Outplayer",
-			vidhub: "VidHub",
-			iina: "IINA",
-		})[player];
-	const qualityLabel = (q: string) =>
-		q === "auto" ? m.settings_quality_auto() : q;
-	const regionLabel = (code: string) =>
-		code === "auto" ? m.settings_region_auto() : (regionNames.of(code) ?? code);
 	const languageLabel = (code: string) =>
 		subtitleLanguages.find((l) => l.value === code)?.label ??
 		m.settings_subtitles_off();
@@ -173,86 +156,6 @@
         checked={theme.current.touchGestures}
         onCheckedChange={(value) => update({ touchGestures: value })}
       />
-    </SettingsRow>
-    <SettingsRow
-      label={m.settings_external_player()}
-      labelId="external-player-label"
-      hint={m.settings_external_player_hint()}
-    >
-      <Select.Root type="single" value={theme.current.externalPlayer} onValueChange={(v) => update({ externalPlayer: v as UiSettings["externalPlayer"] })}>
-        <Select.Trigger aria-labelledby="external-player-label" class="w-full">
-          {externalPlayerLabel(theme.current.externalPlayer)}
-        </Select.Trigger>
-        <Select.Content>
-          {#each EXTERNAL_PLAYERS as option (option)}
-            {@const label = externalPlayerLabel(option)}
-            <Select.Item value={option} {label}>{label}</Select.Item>
-          {/each}
-        </Select.Content>
-      </Select.Root>
-    </SettingsRow>
-  </SettingsGroup>
-
-  <SettingsGroup title={m.settings_group_sources()}>
-    <SettingsRow
-      label={m.settings_quality()}
-      labelId="pref-quality-label"
-      hint={m.settings_quality_hint()}
-    >
-      <Select.Root type="single" value={theme.current.preferredQuality} onValueChange={(v) => update({ preferredQuality: v as UiSettings["preferredQuality"] })}>
-        <Select.Trigger aria-labelledby="pref-quality-label" class="w-full">
-          {qualityLabel(theme.current.preferredQuality)}
-        </Select.Trigger>
-        <Select.Content>
-          {#each STREAM_QUALITIES as option (option)}
-            <Select.Item value={option} label={qualityLabel(option)}>
-              {qualityLabel(option)}
-            </Select.Item>
-          {/each}
-        </Select.Content>
-      </Select.Root>
-    </SettingsRow>
-    <SettingsRow inline label={m.settings_reuse_link()} hint={m.settings_reuse_link_hint()}>
-      <Switch
-        checked={theme.current.reuseLastLink}
-        onCheckedChange={(value) => update({ reuseLastLink: value })}
-      />
-    </SettingsRow>
-    {#if theme.current.reuseLastLink}
-      <SettingsRow
-        label={m.settings_link_cache_label()}
-        labelId="link-cache-label"
-        hint={m.settings_link_cache_hint()}
-      >
-      <Select.Root type="single" value={String(theme.current.linkCacheDays)} onValueChange={(v) => update({ linkCacheDays: Number(v) })}>
-        <Select.Trigger aria-labelledby="link-cache-label" class="w-full">
-          {m.settings_link_cache_days({ count: theme.current.linkCacheDays })}
-        </Select.Trigger>
-        <Select.Content>
-          {#each [1, 2, 3, 5, 7, 14, 30] as days (days)}
-            {@const label = m.settings_link_cache_days({ count: days })}
-            <Select.Item value={String(days)} {label}>{label}</Select.Item>
-          {/each}
-        </Select.Content>
-      </Select.Root>
-      </SettingsRow>
-    {/if}
-    <SettingsRow
-      label={m.settings_region()}
-      labelId="watch-region-label"
-      hint={m.settings_region_hint()}
-    >
-      <Select.Root type="single" value={theme.current.watchRegion} onValueChange={(v) => update({ watchRegion: v as UiSettings["watchRegion"] })}>
-        <Select.Trigger aria-labelledby="watch-region-label" class="w-full">
-          {regionLabel(theme.current.watchRegion)}
-        </Select.Trigger>
-        <Select.Content>
-          {#each WATCH_REGIONS as code (code)}
-            {@const label = regionLabel(code)}
-            <Select.Item value={code} {label}>{label}</Select.Item>
-          {/each}
-        </Select.Content>
-      </Select.Root>
     </SettingsRow>
   </SettingsGroup>
 

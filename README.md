@@ -1,3 +1,16 @@
+# StreamMux Web
+
+The web app of [StreamMux](https://streammux.stream): sign in and play. It is a
+fork of [Nuvio Web](https://github.com/zedensix/nuvio-web) under the same
+license, AGPL-3.0, and is not affiliated with Nuvio.
+
+What differs from upstream: it only talks to StreamMux (`STREAMMUX_URL`), tells
+it what this browser can decode so that nothing else is ever sent, and leaves
+out the screens for add-ons, sources and other servers. Our own code is in
+`src/lib/streammux/`. The rest of this file is upstream's.
+
+---
+
 # Nuvio Web
 
 Unofficial implementation of the [Nuvio](https://nuvio.tv/) API in a web UI

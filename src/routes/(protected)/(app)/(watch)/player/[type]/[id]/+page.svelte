@@ -1,48 +1,32 @@
 <script lang="ts">
 	import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
-	import CopyIcon from "@lucide/svelte/icons/copy";
-	import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
-	import PlayIcon from "@lucide/svelte/icons/play";
+	import LockIcon from "@lucide/svelte/icons/lock";
 	import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
 	import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
 	import { untrack } from "svelte";
-	import { toast } from "svelte-sonner";
 	import { similarTitles } from "#lib/addons/addons.remote.js";
 	import { Button } from "#lib/components/ui/button/index.js";
 	import { streamed } from "#lib/core/stream.svelte.js";
 	import { pageTitle } from "#lib/core/title.svelte.js";
-	import { mpvDownloadUrl } from "#lib/downloads/files.js";
-	import { downloads, playbackUrl } from "#lib/downloads/manager.svelte.js";
-	import { playbackSubtitles } from "#lib/downloads/subtitles.js";
 	import { m } from "#lib/i18n/index.js";
-	import HostParty from "#lib/party/host-party.svelte";
-	import { browserCanPlayCodec } from "#lib/player/codec-support.js";
 	import PlayerEndPanel from "#lib/player/components/end-panel.svelte";
 	import PlayerEpisodesPanel from "#lib/player/components/episodes-panel.svelte";
-	import MpvScreen from "#lib/player/components/mpv-screen.svelte";
 	import PlaybackLoading from "#lib/player/components/playback-loading.svelte";
 	import UpNextCard from "#lib/player/components/up-next-card.svelte";
 	import VideoPlayer from "#lib/player/components/video-player.svelte";
-	import { hasDesktopMpv, mpvSubtitles } from "#lib/player/desktop-mpv.js";
-	import {
-		externalPlayerHandoff,
-		prefersExternal,
-	} from "#lib/player/external-player.js";
 	import { createEpisodeHandoff } from "#lib/player/state/episode-handoff.svelte.js";
-	import { createMpvFallback } from "#lib/player/state/mpv-fallback.svelte.js";
 	import { saveUiSettings } from "#lib/settings/settings.remote.js";
 	import { theme } from "#lib/settings/theme.svelte.js";
 	import type { UiSettings } from "#lib/settings/ui-settings.js";
+	import { planMissing, streamToPlay } from "#lib/streammux/answer.js";
+	import PlanMissingHint from "#lib/streammux/plan-missing-hint.svelte";
+	import { APPS_URL } from "#lib/streammux/site.js";
 	import { sync } from "#lib/sync/store.svelte.js";
-	import { createDebridWait } from "#lib/watch/debrid-wait.svelte.js";
 	import { createPickedLanguages } from "#lib/watch/picked-languages.svelte.js";
 	import {
 		audioRiskyHere,
-		lastPlayed,
 		playbackHandoff,
-		recallLink,
 		recallPick,
-		rememberLink,
 		rememberPick,
 		type SelectedStream,
 		selectedStream,
@@ -55,19 +39,11 @@
 		resumeRowFor,
 		titleProgressFor,
 	} from "#lib/watch/playback-context.js";
-	import { sourcesPanel } from "#lib/watch/sources-panel.svelte.js";
 	import {
 		describeStream,
-		matchStream,
-		pickBingeStream,
-		pickPreferredStream,
 		type ResolvedStream,
-		riskyVideoCodec,
 	} from "#lib/watch/stream-format.js";
-	import { rememberLastLink, resolveStreams } from "#lib/watch/watch.remote.js";
-	import { EMPTY_PROVIDERS } from "#lib/watch/watch-providers.js";
-	import { watchProviders } from "#lib/watch/watch-providers.remote.js";
-	import WatchProvidersList from "#lib/watch/watch-providers-list.svelte";
+	import { resolveStreams } from "#lib/watch/watch.remote.js";
 	import { browser } from "$app/env";
 	import { goto, replaceState } from "$app/navigation";
 	import { resolve } from "$app/paths";
@@ -124,11 +100,6 @@
 		}
 	});
 
-	// The source drawer, shared with /detail through the (watch) layout.
-	function openSources() {
-		sourcesPanel.open(type, id, selection);
-	}
-
 	// In-player episode drawer (series only).
 	let episodesOpen = $state(false);
 	const isSeries = $derived(context.metaType === "series");
@@ -158,13 +129,8 @@
 
 	function playVideo(videoId: string) {
 		episodesOpen = false;
-		bingeFrom = null;
 		hold.go(resolve(`player/series/${encodeURIComponent(videoId)}`));
 	}
-
-	// A finished download of this video plays from disk, whatever was picked.
-	const download = $derived(downloads.find(id));
-	const offlineSrc = $derived(download ? playbackUrl(download) : null);
 
 	// What a reload must bring back rides in the query string : the stream (by
 	// key, see `rememberPick`), the position, the boost and the audio track. Read
@@ -208,22 +174,12 @@
 		}
 	}
 
-	// What last played this video on any of this profile's devices.
-	const rememberedElsewhere = streamed(() => data.lastLink, null);
-	// The stream just picked in the drawer; else the one the URL names; else the
-	// tab's last pick; else a fresh remembered link ("reuse last link"); else
-	// resolve one here on a cold load.
+	// The stream the title page just found; else the one the URL names (a
+	// reload); else the tab's last pick; else resolve one here on a cold load.
 	const handed = $derived(
 		playbackHandoff.fresh(id) ??
 			recallPick(id, restored.stream, theme.current.linkCacheDays) ??
-			playbackHandoff.take(id) ??
-			(theme.current.reuseLastLink
-				? recallLink(
-						id,
-						theme.current.linkCacheDays,
-						rememberedElsewhere.current,
-					)
-				: null),
+			playbackHandoff.take(id),
 	);
 	// The load resolves them; a URL naming a stream this browser doesn't hold
 	// (opened elsewhere), or a retry, asks from here.
@@ -233,7 +189,7 @@
 	);
 	let retried = $state(false);
 	const streamsQuery = $derived(
-		handed || offlineSrc || !(retried || data.streams === null)
+		handed || !(retried || data.streams === null)
 			? undefined
 			: resolveStreams({ type, id }),
 	);
@@ -242,56 +198,20 @@
 			? (streamsQuery.current?.streams ?? null)
 			: loadedStreams.current,
 	);
-	// The release the previous episode played, for the next one to stay on.
-	let bingeFrom = $state.raw<SelectedStream | null>(null);
-	const autoStream = $derived(
-		matchStream(streams ?? [], lastPlayed(id)) ??
-			pickBingeStream(streams ?? [], bingeFrom) ??
-			pickPreferredStream(streams ?? [], theme.current.preferredQuality),
-	);
+	const autoStream = $derived(streamToPlay(streams));
+	const noPlan = $derived(planMissing(streams));
 
-	// Waits on the remembered link (a quick cache read): it can't swap streams mid-play.
 	const active = $derived(
 		handed ??
-			(autoStream && (!theme.current.reuseLastLink || rememberedElsewhere.ready)
+			(autoStream
 				? selectedStream(id, autoStream, describeStream(autoStream).title)
 				: null),
 	);
 
-	// The chosen stream's label names a video codec (HEVC / AV1 / Xvid); ask the
-	// browser whether it can actually decode it before we bother mounting <video>.
-	const videoCodec = $derived(
-		handed
-			? handed.videoCodec
-			: autoStream
-				? riskyVideoCodec(autoStream)
-				: null,
-	);
-	const codecBlocked = $derived(
-		browserCanPlayCodec(videoCodec) === "unsupported",
-	);
-	const canServerTranscode = $derived(Boolean(data.serverTranscodeEnabled));
-	const browserBlocked = $derived(
-		codecBlocked && (!canServerTranscode || hasDesktopMpv()),
-	);
-
-	// Settings send streams to an external app : the not-playable screen then
-	// offers the handoff instead of mounting <video>.
-	const preferExternal = $derived(
-		browser &&
-			prefersExternal(theme.current.externalPlayer, navigator.userAgent),
-	);
-	const debrid = createDebridWait(() =>
-		offlineSrc || !active?.debridDownload ? null : active,
-	);
-	// Held back while the source downloads on debrid.
-	const streamUrl = $derived(debrid.waiting ? null : (active?.url ?? null));
-	const playableSrc = $derived(
-		offlineSrc ??
-			(active && !active.notWebReady && !browserBlocked && !preferExternal
-				? streamUrl
-				: null),
-	);
+	// Known first: StreamMux opens the film at the position it is asked for.
+	// Nothing to check about codecs: it only sends what this browser said it
+	// plays, and the source's label names what it has before any conversion.
+	const playableSrc = $derived(resumeKnown ? (active?.url ?? null) : null);
 	// The stream fan-out rejected (addon host down, CORS, network) : a distinct
 	// state from "still loading" so the shell can offer a retry instead of
 	// spinning forever.
@@ -301,13 +221,23 @@
 				? streamsQuery.error != null
 				: loadedStreams.ready && loadedStreams.current === null),
 	);
-	const resolving = $derived(!(handed || streams || streamsError));
+	const resolving = $derived(
+		active ? !resumeKnown : !(streams || streamsError),
+	);
 	// Next episode: same <video> (Android's PiP) until its stream resolves.
 	const hold = createEpisodeHandoff({
 		id: () => id,
 		playable: () => playableSrc,
-		loading: () => resolving || (!active && Boolean(streams?.length)),
+		loading: () => resolving,
 	});
+
+	/** Looks for a source again from scratch, at the position in the URL. */
+	function startOver() {
+		playbackHandoff.clear();
+		const url = new URL(location.href);
+		url.searchParams.delete("stream");
+		location.replace(url.href);
+	}
 
 	function retryStreams() {
 		if (streamsQuery) {
@@ -316,20 +246,6 @@
 			retried = true;
 		}
 	}
-
-	// Official "where to watch" : the fallback when no addon stream plays here.
-	const providersQuery = $derived(
-		contextReady
-			? watchProviders({
-					title: context.heading,
-					year: Number((context.info.releaseInfo ?? "").slice(0, 4)) || null,
-					imdbId: /^tt\d+$/.test(context.contentId) ? context.contentId : null,
-					region: theme.current.watchRegion,
-				})
-			: undefined,
-	);
-	const providers = $derived(providersQuery?.current ?? EMPTY_PROVIDERS);
-	const officialCta = $derived(providers.stream[0] ?? null);
 
 	// The chosen stream's label hints at a codec the browser can't decode for
 	// audio : used to make the player's no-sound detection more eager.
@@ -405,8 +321,6 @@
 		void saveUiSettings(next);
 	}
 
-	let linkRemembered = false;
-
 	const selection = $derived<SelectedStream | null>(
 		active?.url
 			? {
@@ -418,8 +332,8 @@
 					addonName: active.addonName ?? "",
 					infoHash: active.infoHash ?? null,
 					audioRisky,
-					videoRisky: videoCodec !== null,
-					videoCodec,
+					videoRisky: false,
+					videoCodec: null,
 					bingeGroup: active.bingeGroup ?? null,
 					requestHeaders: active.requestHeaders,
 				}
@@ -450,7 +364,6 @@
 	// a navigation, and must neither go under the new id nor touch the new URL.
 	function progressReporter() {
 		const path = page.url.pathname;
-		const stream = selection;
 		// The meta's own season/episode win: per-season episode ids
 		// (kitsu:48649:12 is S2E12) parse as season 1.
 		const slot =
@@ -468,13 +381,6 @@
 				known ||= resumeKnown;
 				progressed = true;
 				setQuery({ t: String(Math.floor(position)) });
-				// First progress tick means the stream actually played : remember its
-				// URL for "reuse last link".
-				if (!linkRemembered && position > 2 && stream) {
-					linkRemembered = true;
-					rememberLink(stream);
-					rememberLastLink($state.snapshot(stream)).catch(() => undefined);
-				}
 			}
 			if (!known) {
 				return;
@@ -526,7 +432,6 @@
 		const target = context.next;
 		cancelUpNext();
 		if (target) {
-			bingeFrom = selection;
 			hold.go(resolve(`player/series/${encodeURIComponent(target.videoId)}`));
 		}
 	}
@@ -584,7 +489,6 @@
 		endOfShow = false;
 		replayNonce = 0;
 		trueEnd = false;
-		linkRemembered = false;
 		namedStream = null;
 		progressed = false;
 		retried = false;
@@ -605,73 +509,6 @@
 			{ replaceState: true },
 		);
 	}
-
-	const mpv = createMpvFallback({
-		url: () => (offlineSrc ? mpvDownloadUrl(download) : streamUrl),
-		request: () => ({
-			title: [context.heading, subheading].filter(Boolean).join(" · "),
-			headers: offlineSrc ? undefined : active?.requestHeaders,
-			subtitles: mpvSubtitles(subtitles.current, picked.subtitles),
-		}),
-		blocked: () =>
-			Boolean(
-				active && (active.notWebReady || browserBlocked) && !preferExternal,
-			),
-		ready: () => resumeKnown,
-		start: () => startTime,
-		reporter: progressReporter,
-	});
-
-	// A stream that can't play here (P2P-only, or a codec this browser lacks) but
-	// has a direct URL : hand it to an external player, or let the viewer copy
-	// it. `playerLink` is null on desktop, where no player registers a URL
-	// scheme, so there the copy button is the handoff.
-	const externalLink = $derived(
-		active && (active.notWebReady || browserBlocked || preferExternal)
-			? (active.url ?? active.externalUrl)
-			: null,
-	);
-	// What "play in an external player" can actually do here: a deep link
-	// (mobile), a `magnet:` (P2P sources : the OS's torrent app, and the only
-	// thing a magnet-only stream *can* hand over), or copying the URL on
-	// desktop, where no player registers a scheme. Never nothing while the
-	// copy above promises one.
-	const handoff = $derived(
-		browser && active
-			? externalPlayerHandoff(
-					{
-						url: active.url,
-						externalUrl: active.externalUrl,
-						infoHash: active.infoHash,
-						name: active.label ?? context.heading,
-					},
-					navigator.userAgent,
-					theme.current.externalPlayer,
-				)
-			: null,
-	);
-
-	let partyOpen = $state(false);
-	let partyRunning = $state(false);
-	let videoElement = $state<HTMLVideoElement | null>(null);
-
-	let copied = $state(false);
-	async function copyWithToast(
-		value: string | null | undefined,
-		message: string,
-	) {
-		if (!value) {
-			return;
-		}
-		try {
-			await navigator.clipboard.writeText(value);
-			copied = true;
-			toast.success(message);
-			setTimeout(() => (copied = false), 2000);
-		} catch {
-			toast.error(m.watch_copy_failed());
-		}
-	}
 </script>
 
 <!-- Always the dark palette: video is dark media, and the panels, pills and
@@ -685,7 +522,7 @@
 >
   <h1 class="sr-only">{context.heading}</h1>
 
-  {#if (!hold.src || mpv.pending) && !mpv.shown?.embedded}
+  {#if !hold.src}
     <button
       type="button"
       onclick={goBack}
@@ -695,7 +532,7 @@
     </button>
   {/if}
 
-  {#if (!hold.src || mpv.shown) && !mpv.shown?.embedded && (context.background ?? context.poster)}
+  {#if !hold.src && (context.background ?? context.poster)}
     <img
       src={context.background ?? context.poster}
       alt=""
@@ -703,39 +540,7 @@
     />
   {/if}
 
-  {#if mpv.shown}
-    <MpvScreen
-      {mpv}
-      title={context.heading}
-      {subheading}
-      onBack={goBack}
-      onSources={openSources}
-      subtitles={subtitles.current}
-      preferredLanguage={picked.subtitles}
-      audioLanguages={picked.audio}
-      subtitleSize={theme.current.subtitleSize}
-      subtitleColor={theme.current.subtitleColor}
-      subtitleBackground={theme.current.subtitleBackground}
-      subtitleOutline={theme.current.subtitleOutline}
-      onSubtitleAppearance={saveSubtitleAppearance}
-      introStart={segments?.intro?.start ?? null}
-      introEnd={segments?.intro?.end ?? null}
-      outroStart={segments?.credits?.start ?? null}
-      onOutro={() => reachedEnd(false)}
-      onEpisodes={hasEpisodes ? () => (episodesOpen = true) : undefined}
-      onNext={nextVideoId ? goToNext : undefined}
-      onPlaybackSettings={picked.pick}
-    />
-  {:else if mpv.pending}
-    <PlaybackLoading
-      backdrop={context.background ?? context.poster}
-      logo={context.logo}
-      title={context.heading}
-      certification={context.certification}
-      genres={context.genres}
-      label={m.player_loading_stream()}
-    />
-  {:else if hold.src}
+  {#if hold.src}
     {#if endOfShow}
       <PlayerEndPanel
         heading={context.heading}
@@ -754,7 +559,7 @@
         src={hold.src}
         pending={hold.pending}
         fill
-        drawerOpen={Boolean(sourcesPanel.target) || episodesOpen || partyOpen}
+        drawerOpen={episodesOpen}
         poster={context.background ?? context.poster}
         posterImage={context.poster}
         info={playerInfo}
@@ -764,7 +569,6 @@
         {subheading}
         {startTime}
         subtitles={[
-          ...(offlineSrc && download ? playbackSubtitles(download) : []),
           ...subtitles.current,
         ]}
         certification={context.certification}
@@ -789,11 +593,6 @@
           };
         }}
         {audioRisky}
-        videoRisky={videoCodec !== null}
-        serverTranscodeEnabled={canServerTranscode}
-        videoCodecBlocked={canServerTranscode && codecBlocked}
-        requestHeaders={offlineSrc ? undefined : active?.requestHeaders}
-        externalUrl={active?.url ?? active?.externalUrl ?? null}
         introStart={segments?.intro?.start ?? null}
         introEnd={segments?.intro?.end ?? null}
         outroStart={segments?.credits?.start ?? null}
@@ -802,13 +601,9 @@
         onRestore={backToVideo}
         onProgress={progressReporter()}
         onEnded={() => reachedEnd(true)}
-        onUnplayable={mpv.available ? mpv.play : undefined}
+        onRetry={startOver}
         onOutro={() => reachedEnd(false)}
         onBack={goBack}
-        onSources={openSources}
-        onParty={() => (partyOpen = true)}
-        partyActive={partyRunning}
-        onVideo={(element) => (videoElement = element)}
         onSubtitleAppearance={saveSubtitleAppearance}
         onEpisodes={hasEpisodes ? () => (episodesOpen = true) : undefined}
         onNext={nextVideoId ? goToNext : undefined}
@@ -823,20 +618,6 @@
         onDismiss={cancelUpNext}
       />
     {/if}
-  {:else if debrid.waiting}
-    <PlaybackLoading
-      backdrop={context.background ?? context.poster}
-      logo={context.logo}
-      title={context.heading}
-      label={debrid.downloading
-        ? m.watch_debrid_downloading()
-        : m.watch_debrid_sending()}
-    >
-      <p class="max-w-sm text-sm text-white/70">{m.watch_debrid_body()}</p>
-      <Button variant="secondary" onclick={openSources}
-        >{m.watch_choose_source()}</Button
-      >
-    </PlaybackLoading>
   {:else if resolving}
     <PlaybackLoading
       backdrop={context.background ?? context.poster}
@@ -851,7 +632,7 @@
       class="relative z-10 flex max-w-md flex-col items-center gap-3 px-6 text-center"
     >
       <TriangleAlertIcon class="size-8 text-destructive" />
-      <p class="text-lg font-semibold">{m.watch_addons_unreachable()}</p>
+      <p class="text-lg font-semibold">{m.smx_unreachable()}</p>
       <p class="text-sm text-white/60">
         {m.watch_stream_error_body()}
       </p>
@@ -859,107 +640,32 @@
         <Button onclick={retryStreams}>
           <RotateCcwIcon data-icon="inline-start" /> {m.common_try_again()}
         </Button>
-        <Button variant="secondary" onclick={openSources}
-          >{m.watch_choose_source()}</Button
-        >
       </div>
     </div>
   {:else}
     <div
       class="relative z-10 flex max-w-md flex-col items-center gap-4 px-6 text-center"
     >
-      <p class="text-lg font-semibold">
-        {#if !active}
-          {m.watch_no_playable_stream()}
-        {:else if preferExternal}
-          {m.watch_external_title()}
-        {:else if codecBlocked}
-          {m.watch_codec_blocked_title()}
-        {:else}
-          {m.watch_not_web_ready_title()}
-        {/if}
-      </p>
-      <p class="text-sm text-white/60">
-        {#if active && preferExternal}
-          {m.watch_external_body()}
-        {:else if active && codecBlocked}
-          {m.watch_codec_blocked_body({ codec: videoCodec ?? "" })}
-        {:else if active}
-          {m.watch_not_web_ready_body()}
-        {:else if officialCta}
-          {m.watch_official_available({ title: context.heading })}
-        {:else}
-          {m.watch_no_stream_plays_here()}
-        {/if}
-      </p>
-      <div class="flex flex-wrap items-center justify-center gap-2">
-        {#if officialCta}
+      {#if noPlan}
+        <LockIcon class="size-8" />
+        <p class="text-lg font-semibold">{m.smx_plan_missing()}</p>
+        <p class="text-sm text-white/70"><PlanMissingHint missing={noPlan} /></p>
+      {:else}
+        <p class="text-lg font-semibold">{m.smx_nothing_plays_here()}</p>
+        <p class="text-sm text-white/70">{m.smx_nothing_plays_here_body()}</p>
+        <div class="flex flex-wrap items-center justify-center gap-2">
           <Button
-            href={officialCta.url}
+            href={APPS_URL}
             target="_blank"
-            rel="noopener noreferrer"
+            rel="noopener noreferrer">{m.smx_get_the_apps()}</Button
           >
-            <PlayIcon data-icon="inline-start" class="fill-current" />
-            {m.watch_on_provider({ provider: officialCta.provider })}
-          </Button>
-        {/if}
-        <Button
-          variant={officialCta || preferExternal ? "secondary" : "default"}
-          onclick={openSources}
-        >
-          {m.watch_choose_source()}
-        </Button>
-        {#if handoff?.kind === "link"}
-          <Button
-            variant={preferExternal ? "default" : "secondary"}
-            href={handoff.href}
+          <Button variant="secondary" onclick={startOver}
+            >{m.common_try_again()}</Button
           >
-            <ExternalLinkIcon data-icon="inline-start" /> {m.common_play_external()}
-          </Button>
-        {:else if handoff?.kind === "copy"}
-          <Button
-            variant={preferExternal ? "default" : "secondary"}
-            onclick={() => copyWithToast(handoff.url, m.watch_link_copied_paste())}
-          >
-            <ExternalLinkIcon data-icon="inline-start" /> {m.common_play_external()}
-          </Button>
-        {/if}
-        {#if externalLink}
-          <Button
-            variant="ghost"
-            onclick={() => copyWithToast(externalLink, m.watch_stream_link_copied())}
-          >
-            <CopyIcon data-icon="inline-start" />
-            {copied ? m.common_copied() : m.common_copy_link()}
-          </Button>
-        {/if}
-      </div>
-
-      {#if providers.stream.length > 1 || providers.rent.length > 0 || providers.buy.length > 0}
-        <div class="dark mt-2 w-full text-left">
-          <WatchProvidersList {providers} heading={null} />
         </div>
       {/if}
     </div>
   {/if}
-
-  <HostParty
-    bind:open={partyOpen}
-    bind:running={partyRunning}
-    video={videoElement}
-    videoId={id}
-    stream={offlineSrc || !playableSrc ? null : active}
-    offline={Boolean(offlineSrc)}
-    title={{
-      heading: context.heading,
-      subheading,
-      poster: context.poster,
-      background: context.background,
-      logo: context.logo,
-    }}
-    subtitles={subtitles.current}
-    {startTime}
-  />
 
   {#if episodesOpen && hasEpisodes}
     <PlayerEpisodesPanel

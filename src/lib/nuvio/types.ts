@@ -431,7 +431,6 @@ export type RpcArgs<Name extends RpcName> =
 			: [params: RpcParams<Name>];
 
 /** RPC functions that are callable without an access token. */
-export type UnauthenticatedRpcName = "get_avatar_catalog" | "health_ping";
 
 // Spec contract
 //

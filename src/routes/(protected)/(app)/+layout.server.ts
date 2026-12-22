@@ -1,7 +1,9 @@
 import { redirect } from "@sveltejs/kit";
 import { LOCAL_DOWNLOADS } from "#lib/downloads/tokens.js";
-import { CACHE, SERVER_TRANSCODE } from "#lib/services/index.js";
+import { forgetProfiles } from "#lib/nuvio/profiles-data.js";
+import { CACHE, SERVER_TRANSCODE, SESSION } from "#lib/services/index.js";
 import { pullShellSettings } from "#lib/settings/settings-data.js";
+import { onlyProfile } from "#lib/streammux/first-profile.js";
 import { resolve } from "$app/paths";
 import type { LayoutServerLoad } from "./$types";
 
@@ -23,6 +25,17 @@ export const load: LayoutServerLoad = async ({
 		// Carry the destination through the profile picker so a shared link
 		// (`/detail/...`) lands where it meant to, not on a generic home feed.
 		const target = url.pathname + url.search;
+		if (locals.session && !profile) {
+			const only = await onlyProfile(locals.nuvio, profiles);
+			if (only !== null) {
+				await forgetProfiles(
+					locals.services.get(CACHE),
+					locals.session.accountKey,
+				);
+				locals.services.get(SESSION).writeProfileId(only, true);
+				redirect(303, target);
+			}
+		}
 		const suffix =
 			target && target !== "/"
 				? `?redirectTo=${encodeURIComponent(target)}`

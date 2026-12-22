@@ -12,7 +12,7 @@
   src="/logo.webp"
   {alt}
   aria-hidden="true"
-  width="488"
-  height="536"
+  width="512"
+  height="512"
   class="animate-loading-mark size-14 shrink-0 object-contain lg:size-18"
 />

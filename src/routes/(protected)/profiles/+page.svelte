@@ -449,21 +449,6 @@
 					</Field.Field>
 
 					{#if editing.profile_index !== 1}
-						<Field.Field orientation="horizontal">
-							<Field.FieldContent>
-								<Field.FieldLabel for="edit-primary-addons">
-									{m.profiles_primary_addons()}
-								</Field.FieldLabel>
-								<Field.FieldDescription>
-									{m.profiles_primary_addons_hint()}
-								</Field.FieldDescription>
-							</Field.FieldContent>
-							<Switch
-								id="edit-primary-addons"
-								checked={editUsesPrimaryAddons}
-								onCheckedChange={(value) => (editUsesPrimaryAddons = value)}
-							/>
-						</Field.Field>
 						<input
 							{...updateProfile.fields.usesPrimaryAddons.as(
 								"hidden",

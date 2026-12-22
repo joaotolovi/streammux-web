@@ -242,7 +242,7 @@
             <div
               class="group/ep relative flex w-72 shrink-0 snap-start content-auto flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-primary/40 sm:w-80"
             >
-              <a href={playerHref(episode.id)} class="flex flex-col text-left">
+              <a href={playerHref(episode.id)} data-sveltekit-preload-data="tap" class="flex flex-col text-left">
                 <div
                   class="relative aspect-video w-full overflow-hidden bg-muted"
                 >

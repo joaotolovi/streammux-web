@@ -36,7 +36,6 @@ import type {
 	RpcName,
 	RpcResult,
 	SyncOverview,
-	UnauthenticatedRpcName,
 	VerifyProfilePinResult,
 	WatchedItem,
 	WatchedItemDeltaEvent,
@@ -49,11 +48,6 @@ export const NUVIO_BASE_URL = "https://api.nuvio.tv";
 export const NUVIO_WEBSITE_URL = "https://nuvio.tv";
 export const NUVIO_PUBLISHABLE_KEY =
 	"sb_publishable_1Clq8rlTVACkdcZuqr6_AD__xUUC_EN";
-
-const UNAUTHENTICATED_RPC: ReadonlySet<UnauthenticatedRpcName> = new Set([
-	"get_avatar_catalog",
-	"health_ping",
-]);
 
 /** Error thrown for any non-2xx response from the Nuvio API. */
 export class NuvioApiError extends Error {
@@ -197,7 +191,6 @@ export class NuvioClient {
 			{
 				method: "POST",
 				body: JSON.stringify(params),
-				skipAuth: UNAUTHENTICATED_RPC.has(fn as UnauthenticatedRpcName),
 			},
 		);
 	}

@@ -58,7 +58,7 @@
 }
 
 .dark {
-	--background: oklch(0.145 0 0);
+	--background: #050506;
 	--foreground: oklch(0.985 0 0);
 	--card: oklch(0.205 0 0 / 55%);
 	--card-foreground: oklch(0.985 0 0);
@@ -104,11 +104,12 @@
 	--sidebar-ring: oklch(0.55 0.2 255);
 }
 [data-accent="violet"] {
-	--primary: oklch(0.54 0.22 293);
+	/* StreamMux's own violet. */
+	--primary: #5b43ff;
 	--primary-foreground: oklch(0.985 0 0);
-	--ring: oklch(0.54 0.22 293);
-	--sidebar-primary: oklch(0.54 0.22 293);
-	--sidebar-ring: oklch(0.54 0.22 293);
+	--ring: #7867ff;
+	--sidebar-primary: #5b43ff;
+	--sidebar-ring: #7867ff;
 }
 [data-accent="green"] {
 	--primary: oklch(0.6 0.15 155);

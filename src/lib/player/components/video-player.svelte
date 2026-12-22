@@ -81,6 +81,7 @@
 		onOutro,
 		onBack,
 		onSources,
+		onRetry,
 		onParty,
 		partyActive = false,
 		onVideo,
@@ -277,7 +278,8 @@
 	$effect(() => {
 		const current = src;
 		embeddedChapters = [];
-		if (!current) {
+		// A playlist has none, and asking StreamMux for it is asking to play.
+		if (!current || current.toLowerCase().includes(".m3u8")) {
 			return;
 		}
 		const controller = new AbortController();
@@ -621,6 +623,7 @@
     videoDecodeIssue={videoDecode.issue}
     {externalUrl}
     {onSources}
+    {onRetry}
     {onBack}
     onDismissSilentAudio={() => silentAudio.dismiss()}
     onDismissVideoDecode={() => videoDecode.dismiss()}

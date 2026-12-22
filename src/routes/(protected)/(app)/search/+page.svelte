@@ -14,7 +14,6 @@
 	import { untrack } from "svelte";
 	import type { HomeRow } from "#lib/addons/catalog-queries.js";
 	import QueryError from "#lib/components/feedback/query-error.svelte";
-	import TmdbKeyAlert from "#lib/components/feedback/tmdb-key-alert.svelte";
 	import ChoiceList from "#lib/components/layout/choice-list.svelte";
 	import FilterDrawer from "#lib/components/layout/filter-drawer.svelte";
 	import ScrollRail from "#lib/components/layout/scroll-rail.svelte";
@@ -198,21 +197,6 @@
 		null as Awaited<typeof data.personStatus>,
 	);
 	const personStatus = $derived(personStatusStream.current);
-	const showTmdbAlert = $derived(
-		Boolean(term) &&
-			personStatusStream.ready &&
-			personStatus !== null &&
-			!personStatus.tmdbConfigured &&
-			(people.length === 0
-				? !personStatus.hasPersonAddon || (results?.metas.length ?? 0) === 0
-				: (results?.metas.length ?? 0) === 0 &&
-					featuredPersonStream.ready &&
-					!(
-						featuredPerson &&
-						(featuredPerson.movieCredits.length > 0 ||
-							featuredPerson.tvCredits.length > 0)
-					)),
-	);
 
 	const resultsLoading = $derived(
 		Boolean(term) &&
@@ -502,18 +486,12 @@
     <MediaGrid items={[]} loading />
   {:else if (results?.metas.length ?? 0) === 0 && people.length === 0}
     <div class="flex flex-col gap-8">
-      {#if showTmdbAlert}
-        <TmdbKeyAlert />
-      {/if}
       <p class="text-sm text-muted-foreground">
         {m.search_no_results({ term })}
       </p>
       {@render discoverRows()}
     </div>
   {:else}
-    {#if showTmdbAlert}
-      <TmdbKeyAlert />
-    {/if}
     {#if people.length > 0 && !(featuredPerson && people.length === 1 && (results?.metas.length ?? 0) === 0)}
       <section class="flex flex-col gap-3">
         <h2 class="text-xl font-semibold tracking-tight">{m.search_people()}</h2>

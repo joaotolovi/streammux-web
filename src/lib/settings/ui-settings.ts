@@ -81,9 +81,9 @@ export type WatchRegion = (typeof WATCH_REGIONS)[number];
 export const UP_NEXT_SECONDS = [5, 10, 15, 30] as const;
 
 export const uiSettingsSchema = v.object({
-	mode: v.fallback(v.picklist(["light", "dark", "system"]), "system"),
+	mode: v.fallback(v.picklist(["light", "dark", "system"]), "dark"),
 	darkStyle: v.fallback(v.picklist(["dim", "amoled"]), "dim"),
-	accent: v.fallback(v.picklist(ACCENTS), "blue"),
+	accent: v.fallback(v.picklist(ACCENTS), "violet"),
 	autoPlayNext: v.fallback(v.boolean(), true),
 	/** How long the up-next card counts down before playing the next episode. */
 	upNextSeconds: v.fallback(v.picklist(UP_NEXT_SECONDS), 10),
@@ -133,9 +133,9 @@ export const uiSettingsSchema = v.object({
 export type UiSettings = v.InferOutput<typeof uiSettingsSchema>;
 
 export const DEFAULT_UI_SETTINGS: UiSettings = {
-	mode: "system",
+	mode: "dark",
 	darkStyle: "dim",
-	accent: "blue",
+	accent: "violet",
 	autoPlayNext: true,
 	upNextSeconds: 10,
 	autoSkipSegments: false,

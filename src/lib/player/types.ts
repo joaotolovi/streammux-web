@@ -118,6 +118,8 @@ export interface VideoPlayerProps {
 	onOutro?: () => void;
 	onBack?: () => void;
 	onSources?: () => void;
+	/** From the error screen: find a stream again and go on from here. */
+	onRetry?: () => void;
 	/** Open the watch party panel. */
 	onParty?: () => void;
 	/** A watch party is running on this player. */

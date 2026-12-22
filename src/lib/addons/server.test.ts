@@ -29,6 +29,8 @@ const event = {
 	fetch: (async () => {
 		throw new Error("event.fetch reached the addon layer");
 	}) as unknown as typeof fetch,
+	cookies: { get: () => undefined },
+	request: new Request("https://app.example/"),
 	locals: {
 		services: {
 			get: (token: unknown) =>

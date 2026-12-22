@@ -1,6 +1,5 @@
 <script lang="ts">
 	import EmptyState from "#lib/components/feedback/empty-state.svelte";
-	import TmdbKeyAlert from "#lib/components/feedback/tmdb-key-alert.svelte";
 	import MediaGrid from "#lib/components/media/grid.svelte";
 	import PersonProfile from "#lib/components/media/person-profile.svelte";
 	import { streamed } from "#lib/core/stream.svelte.js";
@@ -25,13 +24,6 @@
 		data.hintName ??
 			parsePersonRouteId(data.id).name ??
 			m.person_title_fallback(),
-	);
-	const showTmdbAlert = $derived(
-		personStatusStream.ready &&
-			personStatus !== null &&
-			!personStatus.tmdbConfigured &&
-			(!person ||
-				(person.movieCredits.length === 0 && person.tvCredits.length === 0)),
 	);
 
 	$effect(() => {
@@ -59,16 +51,10 @@
 	</div>
 {:else if person}
 	<div class="flex flex-col gap-6">
-		{#if showTmdbAlert}
-			<TmdbKeyAlert />
-		{/if}
 		<PersonProfile {person} preferCrew={data.preferCrew} />
 	</div>
 {:else}
 	<div class="flex flex-col gap-6">
-		{#if showTmdbAlert}
-			<TmdbKeyAlert />
-		{/if}
 		<EmptyState
 			title={m.person_not_found()}
 			description={m.person_not_found_body({ name: fallbackName })}

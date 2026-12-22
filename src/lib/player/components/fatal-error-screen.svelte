@@ -3,6 +3,7 @@
 	import CopyIcon from "@lucide/svelte/icons/copy";
 	import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
 	import LayersIcon from "@lucide/svelte/icons/layers";
+	import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
 	import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
 	import { Button } from "#lib/components/ui/button/index.js";
 	import { m } from "#lib/i18n/index.js";
@@ -14,12 +15,14 @@
 		message,
 		externalUrl = null,
 		onSources,
+		onRetry,
 		onBack,
 	}: {
 		message: string;
 		/** Direct stream URL for the external-player handoff. */
 		externalUrl?: string | null;
 		onSources?: () => void;
+		onRetry?: () => void;
 		onBack?: () => void;
 	} = $props();
 
@@ -69,6 +72,11 @@
     {#if onSources}
       <Button onclick={onSources}>
         <LayersIcon data-icon="inline-start" /> {m.player_choose_another_source()}
+      </Button>
+    {/if}
+    {#if onRetry}
+      <Button onclick={onRetry}>
+        <RotateCcwIcon data-icon="inline-start" /> {m.common_try_again()}
       </Button>
     {/if}
     {#if externalUrl}

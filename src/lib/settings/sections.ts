@@ -1,9 +1,6 @@
 import HouseIcon from "@lucide/svelte/icons/house";
 import PaletteIcon from "@lucide/svelte/icons/palette";
 import PlayIcon from "@lucide/svelte/icons/play";
-import PlugIcon from "@lucide/svelte/icons/plug";
-import PuzzleIcon from "@lucide/svelte/icons/puzzle";
-import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
 import type { Component } from "svelte";
 import { m } from "#lib/i18n/index.js";
 import { resolve } from "$app/paths";
@@ -65,44 +62,5 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
 			return m.settings_section_playback_description();
 		},
 		icon: PlayIcon,
-	},
-	{
-		value: "sync",
-		get href() {
-			return resolve("settings/sync");
-		},
-		get label() {
-			return m.settings_section_sync();
-		},
-		get description() {
-			return m.settings_section_sync_description();
-		},
-		icon: RefreshCwIcon,
-	},
-	{
-		value: "addons",
-		get href() {
-			return resolve("settings/addons");
-		},
-		get label() {
-			return m.settings_section_addons();
-		},
-		get description() {
-			return m.settings_section_addons_description();
-		},
-		icon: PuzzleIcon,
-	},
-	{
-		value: "integrations",
-		get href() {
-			return resolve("settings/integrations");
-		},
-		get label() {
-			return m.settings_section_integrations();
-		},
-		get description() {
-			return m.settings_section_integrations_description();
-		},
-		icon: PlugIcon,
 	},
 ] as const;

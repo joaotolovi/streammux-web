@@ -2,7 +2,6 @@
 	import BookmarkIcon from "@lucide/svelte/icons/bookmark";
 	import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
 	import CircleUserIcon from "@lucide/svelte/icons/circle-user";
-	import DownloadIcon from "@lucide/svelte/icons/download";
 	import HouseIcon from "@lucide/svelte/icons/house";
 	import LayersIcon from "@lucide/svelte/icons/layers";
 	import LogOutIcon from "@lucide/svelte/icons/log-out";
@@ -13,24 +12,23 @@
 	import UsersIcon from "@lucide/svelte/icons/users";
 	import XIcon from "@lucide/svelte/icons/x";
 	import { ACCOUNT_SECTIONS } from "#lib/account/sections.js";
-	import FirstRunNotice from "#lib/components/chrome/first-run-notice.svelte";
 	import HealthBanner from "#lib/components/chrome/health-banner.svelte";
 	import InstallDialog from "#lib/components/chrome/install-dialog.svelte";
 	import { installPrompt } from "#lib/components/chrome/install-prompt.svelte.js";
 	import MobileTabBar from "#lib/components/chrome/mobile-tab-bar.svelte";
 	import ProfileAvatar from "#lib/components/chrome/profile-avatar.svelte";
 	import PullToRefresh from "#lib/components/chrome/pull-to-refresh.svelte";
-	import AuroraBackground from "#lib/components/layout/aurora-background.svelte";
 	import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
 	import { Separator } from "#lib/components/ui/separator/index.js";
 	import { getVersion } from "#lib/core/version.js";
 	import { downloads } from "#lib/downloads/manager.svelte.js";
 	import { m } from "#lib/i18n/index.js";
-	import { insideDesktopApp } from "#lib/player/desktop-mpv.js";
 	import { SEARCH_FOCUS_EVENT } from "#lib/search/focus.js";
 	import { searchHistory } from "#lib/search/search-history.svelte.js";
 	import { SETTINGS_SECTIONS } from "#lib/settings/sections.js";
 	import { theme } from "#lib/settings/theme.svelte.js";
+	import Brand from "#lib/streammux/brand.svelte";
+	import { APPS_URL, SOURCE_URL } from "#lib/streammux/site.js";
 	import { sync } from "#lib/sync/store.svelte.js";
 	import { syncOwner } from "#lib/sync/types.js";
 	import { cn } from "#lib/utils.js";
@@ -78,19 +76,17 @@
 			href: resolve("account"),
 			label: m.nav_profile(),
 			profile: data.profile,
-			also: [
-				resolve("settings"),
-				resolve("addons"),
-				resolve("collections"),
-				resolve("downloads"),
-				resolve("profiles"),
-			],
+			also: [resolve("settings"), resolve("collections"), resolve("profiles")],
 		},
 	]);
 
 	$effect(() => installPrompt.listen());
 
 	let installOpen = $state(false);
+	let installed = $state(false);
+	$effect(() => {
+		installed = matchMedia("(display-mode: standalone)").matches;
+	});
 
 	function isActive(href: string, exact?: boolean) {
 		return exact
@@ -228,8 +224,6 @@
   onkeydown={searchShortcut}
 />
 
-<FirstRunNotice />
-
 <a
     href="#main-content"
     class="sr-only z-100 rounded-md bg-background px-4 py-2 text-sm font-medium ring-2 ring-primary focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -242,12 +236,6 @@
     data-accent={accent}
     data-amoled={amoled}
 >
-    <!-- The app-wide aurora : what the glass surfaces blur. Off behind the
-         player, where nothing shows through and it would only burn GPU. -->
-    {#if !immersive}
-        <AuroraBackground fixed class="-z-10 opacity-25 dark:opacity-50" />
-    {/if}
-
     <!-- `data-accent` / `data-amoled` repeat the root's: `.dark` redeclares
          `--primary`, which would otherwise shadow the chosen accent here. -->
     <header
@@ -276,22 +264,7 @@
                 class="flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight"
                 aria-label={m.shell_logo_home()}
             >
-                <!-- The wordmark is white artwork: a dark copy for light
-                     surfaces. The link's `aria-label` names it. -->
-                <img
-                    alt=""
-                    src="/logo-text-dark.webp"
-                    width={100}
-                    height={32}
-                    class="dark:hidden"
-                />
-                <img
-                    alt=""
-                    src="/logo-text.webp"
-                    width={100}
-                    height={32}
-                    class="hidden dark:block"
-                />
+                <Brand />
             </a>
 
             <!-- Both rows occupy the same grid cell, so the settings row
@@ -418,14 +391,7 @@
                                     >
                                 {/snippet}
                             </DropdownMenu.Item>
-                            <DropdownMenu.Item>
-                                {#snippet child({ props })}
-                                    <a href={resolve("downloads")} {...props}
-                                        ><DownloadIcon />{m.nav_downloads()}</a
-                                    >
-                                {/snippet}
-                            </DropdownMenu.Item>
-                            {#if !insideDesktopApp()}
+                            {#if !installed}
                                 <DropdownMenu.Item onSelect={() => (installOpen = true)}>
                                     <MonitorDownIcon />{m.shell_install_app()}
                                 </DropdownMenu.Item>
@@ -486,20 +452,18 @@
         >
             <Separator class="mb-4 bg-border/60" />
             <span class="font-medium text-foreground/70"
-                >Nuvio Web <span class="font-normal tabular-nums">v{getVersion()}</span></span
+                >StreamMux <span class="font-normal tabular-nums">v{getVersion()}</span></span
             >
-            <span>{m.shell_footer_tagline()}</span>
-            <span>{m.shell_footer_unofficial()}</span>
             <div class="flex items-center gap-4">
                 <a
-                    href="https://nuvio.tv/support"
+                    href={APPS_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="transition hover:text-foreground">{m.shell_support_nuvio()}</a
+                    class="transition hover:text-foreground">{m.smx_get_the_apps()}</a
                 >
 
                 <a
-                    href="https://github.com/zedensix/nuvio-web"
+                    href={SOURCE_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     class="transition hover:text-foreground">{m.shell_source_code()}</a
@@ -510,10 +474,6 @@
                     class="transition hover:text-foreground">{m.shell_appearance()}</a
                 >
 
-                <a
-                    href={resolve("settings/addons")}
-                    class="transition hover:text-foreground">{m.settings_section_addons()}</a
-                >
             </div>
         </footer>
     </main>

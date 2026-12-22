@@ -3,6 +3,7 @@ import { httpUrlOrNull } from "#lib/core/url.js";
 import { readJsonCapped, safeFetch } from "#lib/server/safe-fetch.js";
 import type { Cache } from "#lib/services/cache.service.js";
 import type { Logger } from "#lib/services/index.js";
+import type { StreamSearch } from "#lib/streammux/server.js";
 import { addonCacheKey } from "./cache-key.ts";
 import { normalizeCollection } from "./collection.ts";
 
@@ -60,6 +61,8 @@ import type {
 export interface StreamWithSource extends Stream {
 	addonId: string;
 	addonName: string;
+	/** The StreamMux account that answered gets its access from somebody else. */
+	managed?: boolean;
 }
 
 export interface SubtitleWithSource extends Subtitle {
@@ -411,21 +414,30 @@ export interface AddonClientOptions {
 	logger?: Pick<Logger, "warn">;
 	/** Where addon answers are kept between requests; none, nothing is. */
 	cache?: Cache;
+	/** What a stream search says to StreamMux, and to nobody else. */
+	streamSearch?: StreamSearch;
 }
 
 export class AddonClient {
 	private readonly timeoutMs: number;
 	private readonly logger?: Pick<Logger, "warn">;
 	private readonly cache?: Cache;
+	private readonly streamSearch?: StreamSearch;
 
 	constructor(
 		private readonly registry: AddonRegistry,
 		private readonly fetchImpl: typeof fetch,
-		{ timeoutMs = 15_000, logger, cache }: AddonClientOptions = {},
+		{
+			timeoutMs = 15_000,
+			logger,
+			cache,
+			streamSearch,
+		}: AddonClientOptions = {},
 	) {
 		this.timeoutMs = timeoutMs;
 		this.logger = logger;
 		this.cache = cache;
+		this.streamSearch = streamSearch;
 	}
 
 	private unlistedCatalogRef(
@@ -546,6 +558,7 @@ export class AddonClient {
 						...stream,
 						addonId: this.registry.idOf(addon),
 						addonName: addon.manifest.name,
+						...(addon.baseUrl.includes("/managed/") ? { managed: true } : {}),
 					}),
 				),
 		);
@@ -667,12 +680,17 @@ export class AddonClient {
 			headers["cache-control"] = "no-cache";
 			headers.pragma = "no-cache";
 		}
+		const search =
+			ref.resource === "stream" && this.streamSearch?.serves(url.href)
+				? this.streamSearch
+				: undefined;
+		Object.assign(headers, search?.headers);
 		const response = await safeFetch(
 			url.href,
 			this.fetchImpl,
 			{
 				headers,
-				signal: AbortSignal.timeout(this.timeoutMs),
+				signal: AbortSignal.timeout(search?.timeoutMs ?? this.timeoutMs),
 			},
 			{ allowHttp: true },
 		);

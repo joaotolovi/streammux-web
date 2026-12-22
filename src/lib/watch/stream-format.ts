@@ -19,6 +19,8 @@ export interface ResolvedStream {
 	requestHeaders?: Record<string, string>;
 	/** `behaviorHints.debridDownload` : the url sends the torrent to debrid and plays once it's there. */
 	debridDownload?: boolean;
+	/** The StreamMux account gets its access from somebody else. */
+	managed?: boolean;
 }
 
 export type StreamKind = "direct" | "p2p";

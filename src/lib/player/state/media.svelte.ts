@@ -13,6 +13,11 @@ import type {
 	TransmuxReason,
 	TransmuxSession,
 } from "#lib/player/transmux-session.js";
+import {
+	createHlsRecovery,
+	hlsConfig,
+	startFailed,
+} from "#lib/streammux/hls.js";
 
 export type FixReason = TransmuxReason | "video";
 type FixSession = TransmuxSession | ServerTranscodeSession;
@@ -61,7 +66,12 @@ function attachNative(el: HTMLVideoElement, src: string, hooks: AttachHooks) {
  * player unmount, while the chunk downloads: the returned cleanup cancels a
  * late arrival as well as tearing down a live instance.
  */
-function attachHls(el: HTMLVideoElement, src: string, hooks: AttachHooks) {
+function attachHls(
+	el: HTMLVideoElement,
+	src: string,
+	startTime: number,
+	hooks: AttachHooks,
+) {
 	let cancelled = false;
 	let cleanup: (() => void) | undefined;
 	import("hls.js")
@@ -73,11 +83,18 @@ function attachHls(el: HTMLVideoElement, src: string, hooks: AttachHooks) {
 				cleanup = attachNative(el, src, hooks);
 				return;
 			}
-			const instance = new HlsClass({ maxBufferLength: 30 });
+			const instance = new HlsClass(hlsConfig(startTime));
+			const recover = createHlsRecovery(instance);
 			instance.loadSource(src);
+			instance.on(HlsClass.Events.MANIFEST_LOADED, (_event, data) => {
+				if (startFailed(data.sessionData)) {
+					instance.stopLoad();
+					hooks.onFatal(m.smx_start_failed());
+				}
+			});
 			instance.attachMedia(el);
 			instance.on(HlsClass.Events.ERROR, (_event, data) => {
-				if (data.fatal) {
+				if (data.fatal && !recover(data)) {
 					hooks.onFatal(m.player_error_stream());
 				}
 			});
@@ -371,7 +388,7 @@ export function createPlayerMedia(deps: MediaDeps) {
 				return;
 			}
 			return src.toLowerCase().includes(".m3u8")
-				? attachHls(el, src, hooks)
+				? attachHls(el, src, deps.startTime?.() ?? 0, hooks)
 				: attachNative(el, src, hooks);
 		});
 	});

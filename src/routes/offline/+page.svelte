@@ -1,6 +1,4 @@
 <script lang="ts">
-	import WifiOffIcon from "@lucide/svelte/icons/wifi-off";
-	import EmptyState from "#lib/components/feedback/empty-state.svelte";
 	import { Button } from "#lib/components/ui/button/index.js";
 	import { pageTitle } from "#lib/core/title.svelte.js";
 	import DownloadList from "#lib/downloads/download-list.svelte";
@@ -13,6 +11,7 @@
 	import type { DownloadRecord } from "#lib/downloads/types.js";
 	import { getLocale, m } from "#lib/i18n/index.js";
 	import VideoPlayer from "#lib/player/components/video-player.svelte";
+	import Brand from "#lib/streammux/brand.svelte";
 	import { sync } from "#lib/sync/store.svelte.js";
 	import { resumePoint, resumeRowFor } from "#lib/watch/playback-context.js";
 	import { resolve } from "$app/paths";
@@ -78,8 +77,7 @@
 
 <main class="mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 py-8">
 	<div class="flex items-center gap-3">
-		<img src="/logo-text-dark.webp" alt="" class="h-6 dark:hidden" />
-		<img src="/logo-text.webp" alt="" class="hidden h-6 dark:block" />
+		<Brand />
 	</div>
 
 	{#if playing}
@@ -111,13 +109,7 @@
 			</p>
 		</div>
 
-		{#if loaded && items.length === 0}
-			<EmptyState
-				icon={WifiOffIcon}
-				title={m.offline_empty_title()}
-				description={m.offline_empty_description()}
-			/>
-		{:else}
+		{#if loaded && items.length > 0}
 			<DownloadList {items} onPlay={(record) => (playing = record)} />
 		{/if}
 

@@ -1,21 +1,14 @@
 {
 	"id": "/",
-	"name": "Nuvio Web (unofficial)",
-	"short_name": "Nuvio Web",
-	"description": "Your Nuvio library, profiles, addons and watch progress in a browser.",
+	"name": "StreamMux",
+	"short_name": "StreamMux",
+	"description": "Your films and series, ready to play in the browser.",
 	"start_url": "/",
 	"scope": "/",
 	"display": "standalone",
 	"orientation": "any",
-	"background_color": "#0a0a0a",
-	"theme_color": "#0a0a0a",
-	"shortcuts": [
-		{
-			"name": "Downloads",
-			"url": "/downloads",
-			"icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
-		}
-	],
+	"background_color": "#050506",
+	"theme_color": "#050506",
 	"icons": [
 		{
 			"src": "/icon-192.png",

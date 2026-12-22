@@ -10,6 +10,7 @@ import {
 	trustedBackendFetch,
 } from "#lib/nuvio/backend.js";
 import { NUVIO_BASE_URL } from "#lib/nuvio/index.js";
+import { STREAMMUX } from "#lib/streammux/server.js";
 
 // The custom backend policy and the backends users signed in through. Every
 // query takes its `Database` and binds its values, like `admin-data.ts`.
@@ -94,11 +95,9 @@ export function isDefaultBackend(
 	return backend?.trusted === true && backend.url === policy.defaultBackend.url;
 }
 
-/** No database means nobody set a policy: the official API, no custom backends. */
-export function policyOrDefault(db: Database | null): BackendPolicy {
-	return db
-		? backendPolicy(db)
-		: { customAllowed: false, defaultBackend: null };
+/** This app signs in to StreamMux and nowhere else, whatever a database says. */
+export function policyOrDefault(_db: Database | null): BackendPolicy {
+	return { customAllowed: false, defaultBackend: STREAMMUX };
 }
 
 /** Allows custom backends unless an admin already chose either way: the boot default of `NUVIO_ALLOW_CUSTOM_BACKENDS`. */

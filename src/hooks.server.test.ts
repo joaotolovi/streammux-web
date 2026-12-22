@@ -315,22 +315,13 @@ describe("handle", () => {
 		expect(store.deleteAllForUser).toHaveBeenCalledWith("custom-lan");
 	});
 
-	it("keeps an official API session next to an admin default, untrusted, until the instance locks", async () => {
+	it("drops an official API session: accounts live on StreamMux", async () => {
 		backends.policy.defaultBackend = {
 			url: "http://192.168.1.10",
 			trusted: true,
 		};
 		database.tryConnect.mockReturnValue({ marker: "db" });
 		session.read.mockReturnValue(storedSession());
-		const kept = fakeEvent();
-		await handle({ event: kept, resolve: ok } as never);
-		expect(kept.locals.session).toMatchObject({
-			backend: null,
-			trusted: false,
-		});
-		expect(admin.canSignIn).not.toHaveBeenCalled();
-
-		admin.isLocked.mockReturnValue(true);
 		const dropped = fakeEvent();
 		await handle({ event: dropped, resolve: ok } as never);
 		expect(dropped.locals.session).toBeNull();

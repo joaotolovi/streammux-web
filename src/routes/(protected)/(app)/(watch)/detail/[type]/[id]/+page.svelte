@@ -6,11 +6,10 @@
 		EyeDashedIcon,
 	} from "@lucide/svelte";
 	import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
-	import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
 	import EyeIcon from "@lucide/svelte/icons/eye";
 	import EyeOffIcon from "@lucide/svelte/icons/eye-off";
 	import FilmIcon from "@lucide/svelte/icons/film";
-	import ListVideoIcon from "@lucide/svelte/icons/list-video";
+	import LockIcon from "@lucide/svelte/icons/lock";
 	import PlayIcon from "@lucide/svelte/icons/play";
 	import PlayCircleIcon from "@lucide/svelte/icons/play-circle";
 	import ShuffleIcon from "@lucide/svelte/icons/shuffle";
@@ -26,13 +25,12 @@
 	import SeasonCarousel from "#lib/components/media/season-carousel.svelte";
 	import TrailerModal from "#lib/components/media/trailer-modal.svelte";
 	import { Button } from "#lib/components/ui/button/index.js";
-	import { Spinner } from "#lib/components/ui/spinner/index.js";
-	import * as Tooltip from "#lib/components/ui/tooltip/index.js";
 	import { streamed } from "#lib/core/stream.svelte.js";
 	import { pageTitle } from "#lib/core/title.svelte.js";
 	import { getLocale, m } from "#lib/i18n/index.js";
 	import { libraryIds } from "#lib/library/library.remote.js";
-	import { theme } from "#lib/settings/theme.svelte.js";
+	import { planMissing, streamToPlay } from "#lib/streammux/answer.js";
+	import PlanMissingHint from "#lib/streammux/plan-missing-hint.svelte";
 	import { sync } from "#lib/sync/store.svelte.js";
 	import { cn } from "#lib/utils.js";
 	import {
@@ -41,7 +39,7 @@
 		randomEpisode,
 	} from "#lib/watch/episodes.js";
 	import { castMembersFromMeta, personRoutePath } from "#lib/watch/person.js";
-	import { lastPlayed, playbackHandoff } from "#lib/watch/playback.svelte.js";
+	import { playbackHandoff } from "#lib/watch/playback.svelte.js";
 	import {
 		parseVideoId,
 		playOrder,
@@ -49,16 +47,8 @@
 		titleProgressFor,
 	} from "#lib/watch/playback-context.js";
 	import { parseRuntimeMs } from "#lib/watch/runtime.js";
-	import { sourcesPanel } from "#lib/watch/sources-panel.svelte.js";
-	import {
-		describeStream,
-		matchStream,
-		pickPreferredStream,
-	} from "#lib/watch/stream-format.js";
+	import { describeStream } from "#lib/watch/stream-format.js";
 	import { resolveStreams } from "#lib/watch/watch.remote.js";
-	import { EMPTY_PROVIDERS } from "#lib/watch/watch-providers.js";
-	import { watchProviders } from "#lib/watch/watch-providers.remote.js";
-	import WatchProvidersList from "#lib/watch/watch-providers-list.svelte";
 	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
@@ -69,11 +59,6 @@
 	const id = $derived(page.params.id ?? "");
 	const contentType = $derived(type === "series" ? "series" : "movie");
 
-	// The source drawer itself lives in the (watch) layout, driven by module state.
-	function openSources(videoId: string) {
-		sourcesPanel.open(type, videoId);
-	}
-
 	// Meta + "more like this" are resolved by the load from the route params and
 	// streamed down with the page, so the addon fetch starts server-side rather
 	// than after hydration and a second round trip. `null` once ready means no
@@ -83,11 +68,6 @@
 		null as Awaited<typeof data.meta>,
 	);
 	const metaFailed = $derived(metaStream.ready && metaStream.current === null);
-	// The sentence is one message so translators can reorder it; the markers
-	// are swapped back for the `<code>` spans in the template.
-	const noMetadataParts = m
-		.watch_detail_no_metadata_body({ type: "@@type@@", id: "@@id@@" })
-		.split(/(@@type@@|@@id@@)/);
 	const libraryQuery = libraryIds();
 	const meta = $derived(metaStream.current?.meta);
 	const addonName = $derived(metaStream.current?.addonName ?? null);
@@ -195,13 +175,11 @@
 		return resolve(`player/${type}/${encodeURIComponent(videoId)}`);
 	}
 	function watch(videoId: string) {
-		// Hand off the CTA's already-resolved pick so the player load skips its own fan-out.
-		const warmedStreams =
-			videoId === ctaVideoId ? ctaStreamsResult?.current?.streams : undefined;
-		const pick = warmedStreams
-			? (matchStream(warmedStreams, lastPlayed(videoId)) ??
-				pickPreferredStream(warmedStreams, theme.current.preferredQuality))
-			: null;
+		// Hand off the search this page already made, so the player skips its own.
+		const pick =
+			videoId === ctaVideoId
+				? streamToPlay(ctaStreamsResult?.current?.streams)
+				: null;
 		if (!pick) {
 			void goto(playerHref(videoId));
 			return;
@@ -224,11 +202,6 @@
 		if (pick) {
 			watch(pick.id);
 		}
-	}
-
-	// Secondary CTA: let the viewer pick the exact source themselves.
-	function selectStream(videoId: string) {
-		openSources(videoId);
 	}
 
 	const ctaVideoId = $derived(
@@ -259,45 +232,29 @@
 
 	const runtimeMs = $derived(parseRuntimeMs(meta?.runtime));
 
-	// Official "where to watch" (JustWatch). Drives the hero network badge, the
-	// "Available on" section, and : when no addon returns a stream : the primary
-	// CTA.
-	const releaseYear = $derived(
-		Number((meta?.releaseInfo ?? "").slice(0, 4)) || null,
-	);
-
-	const imdbId = $derived(/^tt\d+$/.test(id) ? id : null);
-
-	const providersQuery = $derived(
-		meta && !isCollection
-			? watchProviders({
-					title: meta.name,
-					year: releaseYear,
-					imdbId,
-					region: theme.current.watchRegion,
-				})
-			: undefined,
-	);
-	const providers = $derived(providersQuery?.current ?? EMPTY_PROVIDERS);
-
-	// Does any installed addon return a stream for the CTA target? `null` while
-	// the fan-out is still in flight (or not yet warmed).
 	const ctaStreamsResult = $derived(
 		ctaWarmed && ctaVideoId
 			? resolveStreams({ type, id: ctaVideoId })
 			: undefined,
 	);
-	const ctaStreamCount = $derived(
-		ctaStreamsResult?.current?.streams.length ?? null,
-	);
-	// Fall back to the official source only once we know the addons came back empty.
-	const useOfficialCta = $derived(
-		ctaStreamCount === 0 && providers.stream.length > 0,
-	);
-	const officialCta = $derived(providers.stream[0] ?? null);
-	// While `ctaStreamCount` is still `null` the streams are still resolving :
-	// the primary CTA shows disabled with a spinner until they land.
-	const ctaPending = $derived(Boolean(ctaVideoId) && ctaStreamCount === null);
+	const noPlan = $derived(planMissing(ctaStreamsResult?.current?.streams));
+	// Back from the site with a plan, Play unlocks by itself.
+	$effect(() => {
+		if (!noPlan) {
+			return;
+		}
+		const ask = () => {
+			if (document.visibilityState === "visible") {
+				void ctaStreamsResult?.refresh();
+			}
+		};
+		const timer = setInterval(ask, 20_000);
+		document.addEventListener("visibilitychange", ask);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener("visibilitychange", ask);
+		};
+	});
 	const primaryLabel = $derived(
 		contentType === "movie"
 			? progress[id] && !progress[id].completed && progress[id].fraction > 0.02
@@ -429,13 +386,6 @@
                 <p class="text-lg font-semibold tracking-tight">
                     {m.watch_detail_no_metadata()}
                 </p>
-                <p class="mt-1 text-sm text-muted-foreground">
-                    {#each noMetadataParts as part, i (i)}{#if part === "@@type@@"}<code>{type}</code>{:else if part === "@@id@@"}<code>{id}</code>{:else}{part}{/if}{/each}
-                </p>
-
-                <Button href={resolve("settings/addons")} variant="outline" class="mt-4"
-                    >{m.common_manage_addons()}</Button
-                >
             </div>
         </div>
     {:else if !stableMeta}
@@ -479,7 +429,6 @@
                 : details.releaseInfo}
             runtime={details.runtime}
             genres={details.genres ?? []}
-            network={providers.network}
             notice={nextToAirNotice}
             flag={contentType === "movie"
                 ? progress[id]?.completed
@@ -488,47 +437,15 @@
                 : seriesFlag}
         >
             {#snippet actions()}
-                {#if ctaPending && primaryLabel}
-                    <Tooltip.Provider delayDuration={150}>
-                        <Tooltip.Root>
-                            <Tooltip.Trigger>
-                                {#snippet child({ props })}
-                                    <!-- `aria-disabled`, not `disabled`: a
-                                         disabled button gets no hover or
-                                         focus, so no tooltip either. -->
-                                    <Button
-                                        {...props}
-                                        size="lg"
-                                        aria-disabled="true"
-                                        class={`cursor-progress opacity-60 ${heroPrimary}`}
-                                    >
-                                        <Spinner data-icon="inline-start" />
-                                        {primaryLabel}
-                                    </Button>
-                                {/snippet}
-                            </Tooltip.Trigger>
-                            <Tooltip.Content>
-                                {m.watch_detail_loading_streams()}
-                            </Tooltip.Content>
-                        </Tooltip.Root>
-                    </Tooltip.Provider>
-                {:else if useOfficialCta && officialCta}
+                {#if noPlan && primaryLabel}
                     <Button
                         size="lg"
-                        class={heroPrimary}
-                        href={officialCta.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        aria-disabled="true"
+                        aria-describedby="no-plan"
+                        class={`cursor-not-allowed opacity-60 ${heroPrimary}`}
                     >
-                        <PlayIcon
-                            data-icon="inline-start"
-                            class="fill-current"
-                        />
-                        {m.watch_on_provider({ provider: officialCta.provider })}
-                        <ExternalLinkIcon
-                            data-icon="inline-end"
-                            class="size-3.5 opacity-70"
-                        />
+                        <LockIcon data-icon="inline-start" />
+                        {primaryLabel}
                     </Button>
                 {:else if primaryLabel}
                     <Button
@@ -548,18 +465,7 @@
                         {primaryLabel}
                     </Button>
                 {/if}
-                {#if ctaVideoId}
-                    <Button
-                        size="lg"
-                        variant="outline"
-                        class={heroSecondary}
-                        onclick={() => selectStream(ctaVideoId)}
-                    >
-                        <ListVideoIcon data-icon="inline-start" />
-                        {m.watch_detail_select_stream()}
-                    </Button>
-                {/if}
-                {#if canShuffle}
+                {#if canShuffle && !noPlan}
                     <Button
                         size="lg"
                         variant="outline"
@@ -653,6 +559,11 @@
                         {m.common_mark_all_watched()}
                     </Button>
                 {/if}
+                {#if noPlan}
+                    <p id="no-plan" class="basis-full text-sm text-foreground/80">
+                        <PlanMissingHint missing={noPlan} />
+                    </p>
+                {/if}
             {/snippet}
         </MediaHero>
 
@@ -679,10 +590,6 @@
                 </div>
             {/if}
 
-            {#if providers.stream.length > 0 || providers.rent.length > 0 || providers.buy.length > 0}
-                <WatchProvidersList {providers} />
-            {/if}
-
             {#if contentType === "series" && seasons.length > 0}
                 <SeasonCarousel
                     videos={details.videos ?? []}
@@ -696,7 +603,6 @@
                     onToggleWatched={toggleWatched}
                     onMarkUpTo={markUpTo}
                     onMarkSeason={markSeason}
-                    onSelectStream={selectStream}
                 />
             {/if}
 

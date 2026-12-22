@@ -320,6 +320,7 @@ export function shapeStream(
 			stream.behaviorHints?.proxyHeaders?.request,
 		),
 		debridDownload: stream.behaviorHints?.debridDownload === true,
+		...(stream.managed ? { managed: true } : {}),
 	};
 }
 

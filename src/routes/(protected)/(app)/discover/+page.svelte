@@ -365,12 +365,7 @@
       icon={CompassIcon}
       title={m.discover_no_catalogs_title()}
       description={m.discover_no_catalogs_description()}
-    >
-      {#snippet actions()}
-        <Button href={resolve("settings/addons")} variant="outline">{m.common_manage_addons()}</Button
-        >
-      {/snippet}
-    </EmptyState>
+    />
   {:else if selected}
     {#if loadingFirst}
       <MediaGrid items={[]} loading skeletonCount={12} />
@@ -392,10 +387,6 @@
             <Button variant="outline" href={genreHref("")}>
               {m.discover_clear_genre()}
             </Button>
-          {:else}
-            <Button href={resolve("settings/addons")} variant="outline"
-              >{m.common_manage_addons()}</Button
-            >
           {/if}
         {/snippet}
       </EmptyState>

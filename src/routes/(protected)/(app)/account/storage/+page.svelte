@@ -21,7 +21,6 @@
 	const stats = $derived(overviewStream.current.profiles);
 
 	const columns: Array<{ key: keyof (typeof stats)[number]; label: string }> = [
-		{ key: "addons", label: m.settings_section_addons() },
 		{ key: "library", label: m.nav_library() },
 		{ key: "watchProgress", label: m.account_in_progress() },
 		{ key: "watched", label: m.account_watched() },

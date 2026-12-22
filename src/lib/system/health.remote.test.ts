@@ -8,23 +8,18 @@ vi.mock("$app/server", () => ({
 
 import { apiHealth } from "./health.remote.ts";
 
-function withHealthCheck(impl: () => unknown) {
-	event.locals = { nuvio: { healthCheck: impl } };
+function withPing(healthPing: () => unknown) {
+	event.locals = { nuvio: { healthPing } };
 }
 
 describe("apiHealth", () => {
-	it("maps a healthy probe", async () => {
-		withHealthCheck(async () => ({ status: "healthy", latency_ms: 42 }));
-		expect(await apiHealth()).toEqual({ status: "healthy", latencyMs: 42 });
+	it("is healthy when StreamMux answers", async () => {
+		withPing(async () => true);
+		expect(await apiHealth()).toMatchObject({ status: "healthy" });
 	});
 
-	it("passes through a degraded status", async () => {
-		withHealthCheck(async () => ({ status: "degraded", latency_ms: 900 }));
-		expect(await apiHealth()).toEqual({ status: "degraded", latencyMs: 900 });
-	});
-
-	it("reports 'down' when the probe throws", async () => {
-		withHealthCheck(async () => {
+	it("reports 'down' when the ping fails", async () => {
+		withPing(async () => {
 			throw new Error("network");
 		});
 		expect(await apiHealth()).toEqual({ status: "down", latencyMs: null });

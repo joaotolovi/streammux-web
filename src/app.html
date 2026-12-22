@@ -9,11 +9,11 @@
 		<link rel="manifest" href="/manifest.webmanifest">
 		<!-- Matches --background in layout.css for the app's own mode, not the
 		     phone's: set below before first paint, then by the root layout. -->
-		<meta name="theme-color" content="#0a0a0a">
+		<meta name="theme-color" content="#050506">
 		<script>"use strict";
 			// Paint the cached accent / AMOLED before first render : no flash.
 			(() => {
-				let mode = "system";
+				let mode = "dark";
 				let amoled = false;
 				try {
 					const t = JSON.parse(localStorage.getItem("nuvio:theme") || "{}");
@@ -23,7 +23,7 @@
 					}
 					amoled = t.darkStyle === "amoled";
 					r.dataset.amoled = String(amoled);
-					mode = localStorage.getItem("mode-watcher-mode") || "system";
+					mode = localStorage.getItem("mode-watcher-mode") || "dark";
 				} catch {
 					/* storage unavailable */
 				}
@@ -32,7 +32,7 @@
 					(mode === "system" && matchMedia("(prefers-color-scheme: light)").matches);
 				document
 					.querySelector('meta[name="theme-color"]')
-					.setAttribute("content", light ? "#ffffff" : amoled ? "#000000" : "#0a0a0a");
+					.setAttribute("content", light ? "#ffffff" : amoled ? "#000000" : "#050506");
 			})();
 			// Chromium's install offer can come before the app hydrates; hold it
 			// for install-prompt.svelte.ts.

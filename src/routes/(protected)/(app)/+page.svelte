@@ -685,9 +685,6 @@
             {m.home_empty_description()}
           </p>
 
-          <Button href={resolve("settings/addons")} variant="outline" class="mt-4"
-            >{m.common_manage_addons()}</Button
-          >
         </div>
       </div>
     {:else}

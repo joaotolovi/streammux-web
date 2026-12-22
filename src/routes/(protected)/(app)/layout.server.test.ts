@@ -12,8 +12,15 @@ vi.mock("#lib/settings/settings-data.js", () => ({
 
 import { LOCAL_DOWNLOADS } from "#lib/downloads/tokens.js";
 import { MemoryCache } from "#lib/services/cache.service.js";
-import { CACHE, Container, SERVER_TRANSCODE } from "#lib/services/index.js";
+import {
+	CACHE,
+	Container,
+	SERVER_TRANSCODE,
+	SESSION,
+} from "#lib/services/index.js";
 import { load } from "./+layout.server.ts";
+
+const writeProfileId = vi.fn();
 
 function call(
 	profileId: number | null,
@@ -22,17 +29,23 @@ function call(
 		onDisk = false,
 		pinVerified = false,
 		serverTranscode = false,
+		profiles = [
+			{ profile_index: 2, pin_enabled: pinEnabled },
+			{ profile_index: 4, pin_enabled: false },
+		],
 	}: {
 		pinEnabled?: boolean;
 		onDisk?: boolean;
 		pinVerified?: boolean;
 		serverTranscode?: boolean;
+		profiles?: Array<{ profile_index: number; pin_enabled: boolean }>;
 	} = {},
 ) {
 	const services = new Container("test")
 		.provide(LOCAL_DOWNLOADS, onDisk ? ({} as never) : null)
 		.provide(SERVER_TRANSCODE, serverTranscode)
-		.provide(CACHE, new MemoryCache());
+		.provide(CACHE, new MemoryCache())
+		.provide(SESSION, { writeProfileId } as never);
 	return load({
 		locals: {
 			session: { accountKey: "u" },
@@ -42,7 +55,7 @@ function call(
 			services,
 		},
 		parent: async () => ({
-			profiles: [{ profile_index: 2, pin_enabled: pinEnabled }],
+			profiles,
 		}),
 		fetch,
 		url: new URL("http://localhost/library"),
@@ -78,6 +91,15 @@ describe("(app) layout", () => {
 		await expect(call(null)).rejects.toMatchObject(picker);
 		await expect(call(3)).rejects.toMatchObject(picker);
 		await expect(call(2, { pinEnabled: true })).rejects.toMatchObject(picker);
+	});
+
+	it("walks into the only profile without the picker", async () => {
+		const profiles = [{ profile_index: 2, pin_enabled: false }];
+		await expect(call(null, { profiles })).rejects.toMatchObject({
+			status: 303,
+			location: "/library",
+		});
+		expect(writeProfileId).toHaveBeenCalledWith(2, true);
 	});
 
 	it("loads a PIN-locked profile once verified for this browser session", async () => {

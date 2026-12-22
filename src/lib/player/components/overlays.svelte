@@ -27,6 +27,7 @@
 		videoDecodeIssue,
 		externalUrl = null,
 		onSources,
+		onRetry,
 		onBack,
 		onDismissSilentAudio,
 		onDismissVideoDecode,
@@ -54,6 +55,7 @@
 		videoDecodeIssue: boolean;
 		externalUrl?: string | null;
 		onSources?: () => void;
+		onRetry?: () => void;
 		onBack?: () => void;
 		onDismissSilentAudio: () => void;
 		onDismissVideoDecode: () => void;
@@ -90,7 +92,7 @@
 {/if}
 
 {#if fatalError}
-  <FatalErrorScreen message={fatalError} {externalUrl} {onSources} {onBack} />
+  <FatalErrorScreen message={fatalError} {externalUrl} {onSources} {onRetry} {onBack} />
 {/if}
 
 {#if showSkipIntro}

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import DownloadIcon from "@lucide/svelte/icons/download";
 	import LayersIcon from "@lucide/svelte/icons/layers";
 	import LogOutIcon from "@lucide/svelte/icons/log-out";
 	import MonitorDownIcon from "@lucide/svelte/icons/monitor-down";
@@ -29,11 +28,6 @@
 			href: resolve("collections"),
 			label: m.nav_collections(),
 			icon: LayersIcon,
-		},
-		{
-			href: resolve("downloads"),
-			label: m.nav_downloads(),
-			icon: DownloadIcon,
 		},
 		{ href: resolve("settings"), label: m.nav_settings(), icon: SettingsIcon },
 	];

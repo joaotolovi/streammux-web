@@ -588,22 +588,16 @@ describe("backends", () => {
 		});
 	});
 
-	it("always offers the official API, next to an admin default and with custom backends off", async () => {
+	it("does not offer the official API", async () => {
 		backendsData.policy.defaultBackend = {
 			url: "http://192.168.1.10",
 			publishableKey: "k",
 			trusted: true,
 		};
-		client.signInWithPassword.mockResolvedValue({
-			...apiSession,
-			refresh_token: "r",
-			expires_in: 3600,
-		});
 		await expect(
 			signInWith({ backendUrl: "https://api.nuvio.tv", backendKey: "" }),
-		).rejects.toBeInstanceOf(Redirect);
-		expect(clientOptions.at(-1)).not.toHaveProperty("baseUrl");
-		expect(discover).not.toHaveBeenCalled();
+		).rejects.not.toBeInstanceOf(Redirect);
+		expect(client.signInWithPassword).not.toHaveBeenCalled();
 	});
 
 	it("reads the key a self-hosted backend publishes when none is typed", async () => {
@@ -655,7 +649,7 @@ describe("backends", () => {
 			user: { id: "../../etc\npasswd", email: "a@b.com" },
 		});
 		await expect(signInWith(custom)).rejects.toMatchObject({
-			payload: expect.stringContaining("did not answer like a Nuvio backend"),
+			payload: expect.stringContaining("gave an unexpected answer"),
 		});
 		expect(session.write).not.toHaveBeenCalled();
 	});

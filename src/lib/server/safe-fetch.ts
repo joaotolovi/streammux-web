@@ -3,6 +3,7 @@ import http, { type IncomingMessage } from "node:http";
 import https from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 import { Readable } from "node:stream";
+import { STREAMMUX_ORIGIN } from "#lib/streammux/origin.js";
 
 // Ceiling on one name resolution, whatever the caller's own signal says: a
 // resolver that never answers must not hold a request (or a load) forever.
@@ -210,7 +211,8 @@ export const pinnedFetch = (async (
 	const signal = init.signal ?? undefined;
 	// A literal never reaches `lookup`, so it is checked here instead.
 	const literal = url.hostname.replace(/^\[|\]$/g, "");
-	if (isIP(literal) && isBlockedAddress(literal)) {
+	const ours = isStreamMux(url.href);
+	if (!ours && isIP(literal) && isBlockedAddress(literal)) {
 		throw new Error("URL resolves to a disallowed address");
 	}
 	const pinnedLookup: LookupFunction = (hostname, options, callback) => {
@@ -234,7 +236,7 @@ export const pinnedFetch = (async (
 	return await new Promise<Response>((resolve, reject) => {
 		const request = transport.request(
 			url,
-			{ method, headers, lookup: pinnedLookup, signal },
+			{ method, headers, lookup: ours ? undefined : pinnedLookup, signal },
 			(response) => resolve(toResponse(response, method)),
 		);
 		// Surface an abort as the caller's reason (a `TimeoutError` for
@@ -245,6 +247,11 @@ export const pinnedFetch = (async (
 		request.end(body);
 	});
 }) as typeof fetch;
+
+/** The operator named this server: it may be on their own network. */
+function isStreamMux(url: string): boolean {
+	return URL.canParse(url) && new URL(url).origin === STREAMMUX_ORIGIN;
+}
 
 export interface SafeFetchOptions {
 	allowHttp?: boolean;
@@ -277,7 +284,12 @@ export async function safeFetch(
 	let request = init;
 	for (let hop = 0; hop <= maxRedirects; hop += 1) {
 		// biome-ignore lint/performance/noAwaitInLoops: a redirect chain is inherently sequential : each hop's URL comes from the previous response's Location header
-		await assertPublicHost(target, allowHttp, allowPrivate, request.signal);
+		await assertPublicHost(
+			target,
+			allowHttp,
+			allowPrivate || isStreamMux(target),
+			request.signal,
+		);
 		const response = await fetchImpl(target, {
 			...request,
 			redirect: "manual",

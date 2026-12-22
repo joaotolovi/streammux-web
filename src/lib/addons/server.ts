@@ -3,6 +3,7 @@ import { requireProfile } from "#lib/server/guards.js";
 import { pinnedFetch } from "#lib/server/safe-fetch.js";
 import { CACHE, LOGGER } from "#lib/services/index.js";
 import { pullHomeLayout } from "#lib/settings/settings-data.js";
+import { streamSearch } from "#lib/streammux/server.js";
 import { getRequestEvent } from "$app/server";
 import * as queries from "./catalog-queries.ts";
 import { AddonClient } from "./client.ts";
@@ -186,12 +187,18 @@ export async function getAddonClient(): Promise<{
 	registry: AddonRegistry;
 	errors: AddonLoadError[];
 }> {
+	const event = getRequestEvent();
 	const { registry, errors } = await getRegistry();
-	const { services } = getRequestEvent().locals;
+	if (registry.isEmpty && errors.length > 0) {
+		// StreamMux is the only source: this is an outage, not an empty account.
+		throw new Error("StreamMux did not answer");
+	}
+	const { services, session } = event.locals;
 	return {
 		client: new AddonClient(registry, pinnedFetch, {
 			logger: services.get(LOGGER),
 			cache: services.get(CACHE),
+			streamSearch: streamSearch(event, session?.accountKey ?? ""),
 		}),
 		registry,
 		errors,

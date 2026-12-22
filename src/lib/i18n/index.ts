@@ -11,6 +11,7 @@ export {
 /** Each locale in its own language: what the switcher lists, never translated. */
 export const localeNames = {
 	en: "English",
+	pt: "Português",
 	fr: "Français",
 	es: "Español",
 	de: "Deutsch",

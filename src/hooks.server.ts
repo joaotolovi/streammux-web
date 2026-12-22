@@ -33,6 +33,8 @@ import {
 import { createRequestScope, serverServices } from "#lib/services/server.js";
 import type { StoredSession } from "#lib/services/session.service.js";
 import { SESSION_STORE } from "#lib/services/session-store.service.js";
+import { closedRoute } from "#lib/streammux/closed-routes.js";
+import { STREAMMUX_ORIGIN } from "#lib/streammux/origin.js";
 import { dev } from "$app/env";
 import { NUVIO_ALLOW_CUSTOM_BACKENDS } from "$app/env/private";
 
@@ -56,9 +58,9 @@ const CONTENT_SECURITY_POLICY = [
 		: "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
 	"style-src 'self' 'unsafe-inline'",
 	"img-src 'self' https: http: data: blob:",
-	"media-src 'self' https: blob:",
+	`media-src 'self' https: blob: ${STREAMMUX_ORIGIN}`,
 	"font-src 'self' data:",
-	dev ? "connect-src 'self' https: ws: wss:" : "connect-src 'self' https:",
+	`connect-src 'self' https: ${STREAMMUX_ORIGIN}${dev ? " ws: wss:" : ""}`,
 	"worker-src 'self' blob:",
 	"frame-src https://www.youtube-nocookie.com",
 	"frame-ancestors 'none'",
@@ -232,10 +234,9 @@ function isAllowed(
 	if (backend?.trusted) {
 		return false;
 	}
-	// The official API next to an admin default: always on offer, but its email
-	// is not this instance's to trust.
+	// Signed in to the official API before this was StreamMux's app.
 	if (backend === null) {
-		return !isLocked(db);
+		return false;
 	}
 	// A user's own backend: its email can't be trusted for the allowlist.
 	return (
@@ -320,6 +321,14 @@ export const appHandle: Handle = async ({ event, resolve }) => {
 		stored,
 		services.get(BUILT_IN_BACKEND),
 	);
+
+	const elsewhere = closedRoute(event.url.pathname);
+	if (elsewhere) {
+		return new Response(null, {
+			status: 303,
+			headers: { location: elsewhere },
+		});
+	}
 
 	try {
 		const response = await resolve(event);
