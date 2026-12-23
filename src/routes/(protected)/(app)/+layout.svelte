@@ -9,6 +9,7 @@
 	import SearchIcon from "@lucide/svelte/icons/search";
 	import SettingsIcon from "@lucide/svelte/icons/settings";
 	import ShieldIcon from "@lucide/svelte/icons/shield";
+	import TvIcon from "@lucide/svelte/icons/tv";
 	import UsersIcon from "@lucide/svelte/icons/users";
 	import XIcon from "@lucide/svelte/icons/x";
 	import { ACCOUNT_SECTIONS } from "#lib/account/sections.js";
@@ -47,6 +48,7 @@
 			icon: HouseIcon,
 		},
 		{ href: resolve("search"), label: m.nav_search(), icon: SearchIcon },
+		{ href: resolve("live"), label: m.smx_tv_tab(), icon: TvIcon },
 		{ href: resolve("library"), label: m.nav_library(), icon: BookmarkIcon },
 		{
 			href: resolve("calendar"),
@@ -76,7 +78,12 @@
 			href: resolve("account"),
 			label: m.nav_profile(),
 			profile: data.profile,
-			also: [resolve("settings"), resolve("collections"), resolve("profiles")],
+			also: [
+				resolve("settings"),
+				resolve("calendar"),
+				resolve("collections"),
+				resolve("profiles"),
+			],
 		},
 	]);
 

@@ -86,7 +86,7 @@ describe("safeFetch", () => {
 		}
 	});
 
-	it("allows the LAN: private, CGNAT and unique-local literals", async () => {
+	it("blocks the LAN: private, CGNAT and unique-local literals", async () => {
 		for (const host of [
 			"10.0.0.5",
 			"172.16.0.1",
@@ -97,9 +97,9 @@ describe("safeFetch", () => {
 			"[::ffff:192.168.0.1]",
 			"[64:ff9b::10.0.0.1]",
 		]) {
-			await expect(
-				safeFetch(`https://${host}/x`, okFetch()),
-			).resolves.toBeInstanceOf(Response);
+			await expect(safeFetch(`https://${host}/x`, okFetch())).rejects.toThrow(
+				/disallowed/,
+			);
 		}
 	});
 
@@ -406,17 +406,15 @@ describe("pinnedFetch", () => {
 		expect(head.headers.get("content-length")).toBe("5");
 	});
 
-	it("connects a name that resolves to a LAN address", async () => {
+	it("refuses a name that resolves to a LAN address", async () => {
 		dns.lookup.mockResolvedValue([{ address: "192.168.0.2", family: 4 }]);
-		const socket = serve(200, {}, "ok");
-		const response = await safeFetch(
-			"https://192-168-0-2.local-ip.medicmobile.org:7070/manifest.json",
-			pinnedFetch,
-		);
-		expect(response.status).toBe(200);
-		expect(socket.connectedTo()).toEqual([
-			{ address: "192.168.0.2", family: 4 },
-		]);
+		await expect(
+			safeFetch(
+				"https://192-168-0-2.local-ip.medicmobile.org:7070/manifest.json",
+				pinnedFetch,
+			),
+		).rejects.toThrow(/disallowed/);
+		expect(net.request).not.toHaveBeenCalled();
 	});
 
 	it("refuses a non-http scheme and a private literal before any socket", async () => {

@@ -1339,5 +1339,20 @@
 	"collection_eyebrow": "Sammlung · {addon}",
 	"collection_empty": "In dieser Sammlung sind noch keine Titel verfügbar.",
 	"collection_load_more": "Mehr anzeigen ({count})",
-	"media_view_collection": "Sammlung öffnen"
+	"media_view_collection": "Sammlung öffnen",
+	"smx_tv_title": "Live-TV",
+	"smx_tv_tab": "TV",
+	"smx_tv_favorites": "Favoriten",
+	"smx_tv_recent": "Zuletzt",
+	"smx_tv_search_hint": "Sender oder Sendung",
+	"smx_tv_nothing": "Nichts mit diesem Namen gefunden.",
+	"smx_tv_empty": "Keine Sender in diesem Konto",
+	"smx_tv_no_guide": "Kein Programm",
+	"smx_tv_down": "Dieser Sender ist gerade nicht verfügbar. Versuche einen anderen.",
+	"smx_tv_watch": "Ansehen",
+	"smx_tv_favorite": "Favorit",
+	"smx_tv_sound": "Ton",
+	"smx_tv_fullscreen": "Vollbild",
+	"smx_tv_earlier": "Früher",
+	"smx_tv_later": "Später"
 }

@@ -1339,5 +1339,20 @@
 	"collection_eyebrow": "Collection · {addon}",
 	"collection_empty": "No titles available in this collection yet.",
 	"collection_load_more": "Show more ({count})",
-	"media_view_collection": "Open collection"
+	"media_view_collection": "Open collection",
+	"smx_tv_title": "Live TV",
+	"smx_tv_tab": "TV",
+	"smx_tv_favorites": "Favorites",
+	"smx_tv_recent": "Recent",
+	"smx_tv_search_hint": "Channel or show",
+	"smx_tv_nothing": "Nothing found with that name.",
+	"smx_tv_empty": "No channels on this account",
+	"smx_tv_no_guide": "No listings",
+	"smx_tv_down": "This channel is off the air right now. Try another one.",
+	"smx_tv_watch": "Watch",
+	"smx_tv_favorite": "Favorite",
+	"smx_tv_sound": "Sound",
+	"smx_tv_fullscreen": "Full screen",
+	"smx_tv_earlier": "Earlier",
+	"smx_tv_later": "Later"
 }

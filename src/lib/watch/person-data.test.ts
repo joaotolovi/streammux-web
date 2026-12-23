@@ -653,11 +653,11 @@ describe("person-data", () => {
 
 		const registry = new AddonRegistry([
 			{
-				url: "http://192.168.1.50/manifest.json",
+				url: "http://93.184.216.50/manifest.json",
 				name: "AIOMetadata",
 				enabled: true,
 				sortOrder: 0,
-				baseUrl: "http://192.168.1.50",
+				baseUrl: "http://93.184.216.50",
 				manifest: {
 					id: "aio-metadata",
 					version: "4.3.2",
@@ -700,7 +700,7 @@ describe("person-data", () => {
 	it("bypasses Cinemeta via ?from= origin title when Cinemeta sits ahead of AIOMetadata", async () => {
 		const fetchSpy = vi.fn(async (input: string | URL | Request) => {
 			const url = String(input);
-			if (url.startsWith("http://192.168.1.51")) {
+			if (url.startsWith("http://93.184.216.51")) {
 				return new Response(
 					JSON.stringify({
 						meta: {
@@ -713,7 +713,7 @@ describe("person-data", () => {
 					{ status: 200 },
 				);
 			}
-			if (url.startsWith("http://192.168.1.50/meta/movie/tt1211837.json")) {
+			if (url.startsWith("http://93.184.216.50/meta/movie/tt1211837.json")) {
 				return new Response(
 					JSON.stringify({
 						meta: {
@@ -728,7 +728,7 @@ describe("person-data", () => {
 					{ status: 200 },
 				);
 			}
-			if (url.startsWith("http://192.168.1.50/meta/person/tmdb%3A1019.json")) {
+			if (url.startsWith("http://93.184.216.50/meta/person/tmdb%3A1019.json")) {
 				return new Response(
 					JSON.stringify({
 						meta: {
@@ -755,11 +755,11 @@ describe("person-data", () => {
 
 		const registry = new AddonRegistry([
 			{
-				url: "http://192.168.1.51/manifest.json",
+				url: "http://93.184.216.51/manifest.json",
 				name: "Cinemeta",
 				enabled: true,
 				sortOrder: 0,
-				baseUrl: "http://192.168.1.51",
+				baseUrl: "http://93.184.216.51",
 				manifest: {
 					id: "com.linvo.cinemeta",
 					version: "1.0.0",
@@ -771,11 +771,11 @@ describe("person-data", () => {
 				},
 			},
 			{
-				url: "http://192.168.1.50/manifest.json",
+				url: "http://93.184.216.50/manifest.json",
 				name: "AIOMetadata",
 				enabled: true,
 				sortOrder: 1,
-				baseUrl: "http://192.168.1.50",
+				baseUrl: "http://93.184.216.50",
 				manifest: {
 					id: "aio-metadata",
 					version: "4.3.2",
@@ -810,7 +810,7 @@ describe("person-data", () => {
 		expect(detail?.movieCredits.map((m) => m.name)).toEqual(["Another Round"]);
 		expect(
 			fetchSpy.mock.calls.some(([u]) =>
-				String(u).startsWith("http://192.168.1.51"),
+				String(u).startsWith("http://93.184.216.51"),
 			),
 		).toBe(false);
 	});
@@ -860,11 +860,11 @@ describe("person-data", () => {
 
 		const registry = new AddonRegistry([
 			{
-				url: "http://192.168.1.52/manifest.json",
+				url: "http://93.184.216.52/manifest.json",
 				name: "AIOMetadata TVDB",
 				enabled: true,
 				sortOrder: 0,
-				baseUrl: "http://192.168.1.52",
+				baseUrl: "http://93.184.216.52",
 				manifest: {
 					id: "aio-tvdb",
 					version: "4.3.2",
@@ -929,11 +929,11 @@ describe("person-data", () => {
 		const catalogRef = {
 			addonId: "aio",
 			addon: {
-				url: "http://192.168.1.50/manifest.json",
+				url: "http://93.184.216.50/manifest.json",
 				name: "AIO",
 				enabled: true,
 				sortOrder: 0,
-				baseUrl: "http://192.168.1.50",
+				baseUrl: "http://93.184.216.50",
 				manifest: {
 					id: "aio",
 					name: "AIO",

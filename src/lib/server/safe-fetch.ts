@@ -22,12 +22,17 @@ function inRange(value: number, base: string, bits: number): boolean {
 	return (value & mask) >>> 0 === (ipv4ToInt(base) & mask) >>> 0;
 }
 
-// LAN ranges (RFC 1918, CGNAT, IPv6 unique-local) pass: self-hosted addons live
-// there. Loopback (the server itself) and link-local (cloud metadata) never do.
+// Loopback (the server itself), link-local (cloud metadata) and, unlike in the
+// original app, the LAN ranges: this site is public, and next to it on the
+// network are other servers. StreamMux itself is named by the operator.
 function isBlockedIpv4(ip: string): boolean {
 	const value = ipv4ToInt(ip);
 	return (
 		inRange(value, "0.0.0.0", 8) ||
+		inRange(value, "10.0.0.0", 8) ||
+		inRange(value, "100.64.0.0", 10) ||
+		inRange(value, "172.16.0.0", 12) ||
+		inRange(value, "192.168.0.0", 16) ||
 		inRange(value, "127.0.0.0", 8) ||
 		inRange(value, "169.254.0.0", 16) ||
 		inRange(value, "192.0.0.0", 24) ||
@@ -83,6 +88,7 @@ function isBlockedIpv6(ip: string): boolean {
 	}
 	const first = groups[0];
 	return (
+		(first & 0xfe_00) === 0xfc_00 ||
 		(first & 0xff_c0) === 0xfe_80 ||
 		(first & 0xff_c0) === 0xfe_c0 ||
 		(first & 0xff_00) === 0xff_00

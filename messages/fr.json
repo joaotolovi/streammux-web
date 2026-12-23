@@ -1339,5 +1339,20 @@
 	"collection_eyebrow": "Collection · {addon}",
 	"collection_empty": "Aucun titre disponible dans cette collection pour le moment.",
 	"collection_load_more": "Afficher plus ({count})",
-	"media_view_collection": "Ouvrir la collection"
+	"media_view_collection": "Ouvrir la collection",
+	"smx_tv_title": "TV en direct",
+	"smx_tv_tab": "TV",
+	"smx_tv_favorites": "Favoris",
+	"smx_tv_recent": "Récents",
+	"smx_tv_search_hint": "Chaîne ou programme",
+	"smx_tv_nothing": "Rien trouvé à ce nom.",
+	"smx_tv_empty": "Aucune chaîne sur ce compte",
+	"smx_tv_no_guide": "Pas de programme",
+	"smx_tv_down": "Cette chaîne est indisponible pour le moment. Essayez-en une autre.",
+	"smx_tv_watch": "Regarder",
+	"smx_tv_favorite": "Favori",
+	"smx_tv_sound": "Son",
+	"smx_tv_fullscreen": "Plein écran",
+	"smx_tv_earlier": "Plus tôt",
+	"smx_tv_later": "Plus tard"
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
 	import LayersIcon from "@lucide/svelte/icons/layers";
 	import LogOutIcon from "@lucide/svelte/icons/log-out";
 	import MonitorDownIcon from "@lucide/svelte/icons/monitor-down";
@@ -24,6 +25,11 @@
 	// On a phone this is the Profile tab: it also holds what the tab bar has
 	// no room for.
 	const placeRows: NavRow[] = [
+		{
+			href: resolve("calendar"),
+			label: m.nav_calendar(),
+			icon: CalendarDaysIcon,
+		},
 		{
 			href: resolve("collections"),
 			label: m.nav_collections(),
