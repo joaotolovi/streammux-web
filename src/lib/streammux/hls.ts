@@ -26,10 +26,59 @@ function patient(waitMs: number, retries: number): LoadPolicy {
 export function hlsConfig(startTime: number): Partial<HlsConfig> {
 	return {
 		maxBufferLength: 30,
+		backBufferLength: BACK_S,
 		startPosition: startTime > 0 ? startTime : -1,
-		manifestLoadPolicy: patient(OPENING_MS, 4),
-		playlistLoadPolicy: patient(OPENING_MS, 4),
-		fragLoadPolicy: patient(SEGMENT_MS, 6),
+		// Few tries here: the keeper goes on from there, elsewhere if need be.
+		manifestLoadPolicy: patient(OPENING_MS, 2),
+		playlistLoadPolicy: patient(OPENING_MS, 2),
+		fragLoadPolicy: patient(SEGMENT_MS, 2),
+	};
+}
+
+const BACK_S = 30;
+const AHEAD_S = 600;
+const LEAST_BYTES = 30e6;
+
+/**
+ * Keeps what the player holds within what the browser takes. Chrome refuses a
+ * segment past some 150 MB of picture, and hls.js answers each refusal by
+ * looking half as far ahead, for good: a heavy film ended up asking for a
+ * segment only once the one before it had played, and stopped at every one.
+ * Here the seconds held come from what a second of this film weighs.
+ */
+export function fitBuffer(
+	config: Pick<HlsConfig, "maxMaxBufferLength" | "backBufferLength">,
+	mostBytes = 140e6,
+) {
+	let bytes = mostBytes;
+	let segments: { bytes: number; seconds: number }[] = [];
+	const adjust = () => {
+		if (segments.length === 0) {
+			return;
+		}
+		const heaviest = Math.max(...segments.map((s) => s.bytes / s.seconds));
+		const segment = Math.max(...segments.map((s) => s.seconds));
+		const held = bytes / heaviest;
+		const back = Math.min(held / 5, BACK_S);
+		config.backBufferLength = back;
+		// A segment is dropped, and loaded, as a whole: one more of each is held.
+		config.maxMaxBufferLength = Math.min(
+			Math.max(held - Math.max(back, segment) - 2 * segment, segment + 1),
+			AHEAD_S,
+		);
+	};
+	return {
+		loaded(size: number, seconds: number) {
+			if (size > 0 && seconds > 0) {
+				segments = [...segments.slice(-7), { bytes: size, seconds }];
+				adjust();
+			}
+		},
+		/** The browser takes less than thought. */
+		full() {
+			bytes = Math.max(bytes * 0.8, LEAST_BYTES);
+			adjust();
+		},
 	};
 }
 

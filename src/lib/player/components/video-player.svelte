@@ -82,6 +82,7 @@
 		onBack,
 		onSources,
 		onRetry,
+		searchAgain,
 		onParty,
 		partyActive = false,
 		onVideo,
@@ -200,6 +201,7 @@
 			videoCodecBlocked: () => videoCodecBlocked,
 			requestHeaders: () => requestHeaders,
 			startTime: () => startTime,
+			searchAgain: () => searchAgain?.() ?? Promise.resolve(null),
 			fatalError: () => fatalError,
 			onLoad: resetForNewSource,
 			onFatal: (message) => {
@@ -618,6 +620,7 @@
     loadingLabel={convertingAudio
       ? m.player_audio_converted()
       : m.player_loading_stream()}
+    {started}
     {fatalError}
     silentAudioIssue={silentAudio.issue}
     videoDecodeIssue={videoDecode.issue}

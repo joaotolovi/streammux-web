@@ -32,6 +32,7 @@
 	import { libraryIds } from "#lib/library/library.remote.js";
 	import { planMissing, streamToPlay } from "#lib/streammux/answer.js";
 	import PlanMissingHint from "#lib/streammux/plan-missing-hint.svelte";
+	import { speedTest } from "#lib/streammux/speed-test.svelte.js";
 	import { sync } from "#lib/sync/store.svelte.js";
 	import { cn } from "#lib/utils.js";
 	import {
@@ -236,7 +237,7 @@
 	const runtimeMs = $derived(parseRuntimeMs(meta?.runtime));
 
 	const ctaStreamsResult = $derived(
-		ctaWarmed && ctaVideoId
+		ctaWarmed && ctaVideoId && speedTest.ready
 			? resolveStreams({ type, id: ctaVideoId })
 			: undefined,
 	);

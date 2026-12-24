@@ -21,6 +21,7 @@ export function createPlaybackDiagnostics(deps: {
 	videoCodecBlocked?: () => boolean;
 	requestHeaders?: () => Record<string, string> | undefined;
 	startTime?: () => number;
+	searchAgain?: () => Promise<string | null>;
 	fatalError: () => string | null;
 	onLoad: () => void;
 	onFatal: (message: string) => void;
@@ -50,6 +51,7 @@ export function createPlaybackDiagnostics(deps: {
 		videoCodecBlocked: deps.videoCodecBlocked,
 		requestHeaders: deps.requestHeaders,
 		startTime: deps.startTime,
+		searchAgain: deps.searchAgain,
 	});
 
 	const silentAudio = createSilentAudioWatch({

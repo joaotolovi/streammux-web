@@ -12,6 +12,7 @@
 	import TvIcon from "@lucide/svelte/icons/tv";
 	import UsersIcon from "@lucide/svelte/icons/users";
 	import XIcon from "@lucide/svelte/icons/x";
+	import { untrack } from "svelte";
 	import { ACCOUNT_SECTIONS } from "#lib/account/sections.js";
 	import HealthBanner from "#lib/components/chrome/health-banner.svelte";
 	import InstallDialog from "#lib/components/chrome/install-dialog.svelte";
@@ -30,6 +31,7 @@
 	import { theme } from "#lib/settings/theme.svelte.js";
 	import Brand from "#lib/streammux/brand.svelte";
 	import { APPS_URL, SOURCE_URL } from "#lib/streammux/site.js";
+	import { speedTest } from "#lib/streammux/speed-test.svelte.js";
 	import { sync } from "#lib/sync/store.svelte.js";
 	import { syncOwner } from "#lib/sync/types.js";
 	import { cn } from "#lib/utils.js";
@@ -88,6 +90,7 @@
 	]);
 
 	$effect(() => installPrompt.listen());
+	$effect(() => untrack(() => speedTest.watch()));
 
 	let installOpen = $state(false);
 	let installed = $state(false);

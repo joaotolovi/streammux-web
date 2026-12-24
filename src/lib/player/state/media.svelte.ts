@@ -15,9 +15,12 @@ import type {
 } from "#lib/player/transmux-session.js";
 import {
 	createHlsRecovery,
+	fitBuffer,
 	hlsConfig,
 	startFailed,
 } from "#lib/streammux/hls.js";
+import { keepPlaying } from "#lib/streammux/keeper.js";
+import { createSpotter } from "#lib/streammux/retries.js";
 
 export type FixReason = TransmuxReason | "video";
 type FixSession = TransmuxSession | ServerTranscodeSession;
@@ -35,6 +38,8 @@ interface MediaDeps {
 	videoCodecBlocked?: () => boolean;
 	requestHeaders?: () => Record<string, string> | undefined;
 	startTime?: () => number;
+	/** Searches the title again: the link it plays from now. */
+	searchAgain?: () => Promise<string | null>;
 }
 
 type AudioTrackList = AudioTrackOption[];
@@ -43,6 +48,36 @@ interface AttachHooks {
 	onFatal: (message: string) => void;
 	onAudio: (tracks: AudioTrackList, active: number) => void;
 	onHls: (instance: Hls | null) => void;
+	/** The same film goes on in another link, whose tracks are new. */
+	onPassed: () => void;
+	searchAgain: () => Promise<string | null>;
+}
+
+const END_MESSAGES = {
+	plan: m.smx_plan_missing,
+	refused: m.smx_start_failed,
+	stream: m.player_error_stream,
+};
+
+/** The sound of a film that passes to another link: picked again among the new tracks. */
+function createKeptSound() {
+	let kept: AudioTrackOption | undefined;
+	return {
+		keep(track?: AudioTrackOption) {
+			kept = track;
+		},
+		/** The track to change to, once, when `active` is not it. */
+		pick(tracks: AudioTrackList, active: number): number | undefined {
+			if (!kept || tracks.length === 0) {
+				return;
+			}
+			const { language, label } = kept;
+			kept = undefined;
+			const same = tracks.filter((track) => track.language === language);
+			const track = same.find((t) => t.label === label) ?? same[0];
+			return track && track.id !== active ? track.id : undefined;
+		},
+	};
 }
 
 /** A plain `src`: a direct file, or HLS the browser plays itself (Safari). */
@@ -85,15 +120,46 @@ function attachHls(
 			}
 			const instance = new HlsClass(hlsConfig(startTime));
 			const recover = createHlsRecovery(instance);
+			const spot = createSpotter();
+			const fit = fitBuffer(instance.config);
+			const keeper = keepPlaying(instance, el, src, {
+				onPassed: hooks.onPassed,
+				searchAgain: hooks.searchAgain,
+				onEnd: (why) => {
+					instance.stopLoad();
+					hooks.onFatal(END_MESSAGES[why]());
+				},
+			});
 			instance.loadSource(src);
 			instance.on(HlsClass.Events.MANIFEST_LOADED, (_event, data) => {
 				if (startFailed(data.sessionData)) {
 					instance.stopLoad();
-					hooks.onFatal(m.smx_start_failed());
+					if (!keeper.caught("refused")) {
+						hooks.onFatal(m.smx_start_failed());
+					}
 				}
 			});
 			instance.attachMedia(el);
+			instance.on(HlsClass.Events.FRAG_LOADED, (_event, { frag }) => {
+				if (frag.type === "main" && frag.sn !== "initSegment") {
+					const { loaded, loading } = frag.stats;
+					fit.loaded(loaded, frag.duration);
+					keeper.loaded(
+						frag.duration,
+						loaded,
+						(loading.end - loading.start) / 1000,
+						(loading.end - loading.first) / 1000,
+					);
+				}
+			});
 			instance.on(HlsClass.Events.ERROR, (_event, data) => {
+				if (data.details === HlsClass.ErrorDetails.BUFFER_FULL_ERROR) {
+					fit.full();
+				}
+				const trouble = spot(data);
+				if (!trouble || keeper.caught(trouble)) {
+					return;
+				}
 				if (data.fatal && !recover(data)) {
 					hooks.onFatal(m.player_error_stream());
 				}
@@ -114,6 +180,7 @@ function attachHls(
 			instance.on(HlsClass.Events.AUDIO_TRACK_SWITCHED, syncAudio);
 			hooks.onHls(instance);
 			cleanup = () => {
+				keeper.stop();
 				instance.destroy();
 				hooks.onHls(null);
 			};
@@ -315,12 +382,14 @@ function createSourceFix(
  * Tears the HLS instance / native listeners down and clears the element `src`
  * when the source changes or the component unmounts.
  */
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: one source's whole attachment, kept together
 export function createPlayerMedia(deps: MediaDeps) {
 	let hls = $state<Hls | null>(null);
 	let audioTracks = $state<AudioTrackList>([]);
 	let activeAudioTrack = $state(-1);
 	const sourceFix = createSourceFix(deps);
 	let preferenceApplied = false;
+	const sound = createKeptSound();
 
 	function selectAudioTrack(id: number) {
 		const fix = sourceFix.active;
@@ -355,11 +424,18 @@ export function createPlayerMedia(deps: MediaDeps) {
 		onAudio: (tracks, active) => {
 			audioTracks = tracks;
 			activeAudioTrack = active;
+			const same = sound.pick(tracks, active);
+			if (same !== undefined) {
+				selectAudioTrack(same);
+			}
 			applyPreference(tracks, active);
 		},
+		onPassed: () =>
+			sound.keep(audioTracks.find((track) => track.id === activeAudioTrack)),
 		onHls: (instance) => {
 			hls = instance;
 		},
+		searchAgain: () => deps.searchAgain?.() ?? Promise.resolve(null),
 	};
 
 	$effect(() => {
@@ -380,6 +456,7 @@ export function createPlayerMedia(deps: MediaDeps) {
 			audioTracks = [];
 			activeAudioTrack = -1;
 			preferenceApplied = false;
+			sound.keep();
 			if (
 				deps.serverTranscodeEnabled?.() &&
 				deps.videoCodecBlocked?.() &&

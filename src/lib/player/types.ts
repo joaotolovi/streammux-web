@@ -120,6 +120,8 @@ export interface VideoPlayerProps {
 	onSources?: () => void;
 	/** From the error screen: find a stream again and go on from here. */
 	onRetry?: () => void;
+	/** Searches the title again: the link it plays from now. */
+	searchAgain?: () => Promise<string | null>;
 	/** Open the watch party panel. */
 	onParty?: () => void;
 	/** A watch party is running on this player. */

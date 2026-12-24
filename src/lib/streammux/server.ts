@@ -4,6 +4,7 @@ import { getVersion } from "#lib/core/version.js";
 import type { NuvioBackend } from "#lib/nuvio/backend.js";
 import { BROWSER_COOKIE, browserName, readCard } from "./abilities.ts";
 import { STREAMMUX_ORIGIN, STREAMMUX_URL } from "./origin.ts";
+import { readSpeed, SPEED_COOKIE } from "./speed.ts";
 
 /** The one place accounts of this app live. */
 export const STREAMMUX: NuvioBackend = {
@@ -40,6 +41,7 @@ export function streamSearch(
 		plays: "hevc=0,av1=0,4k=0,hdr=0,dv=0",
 		name: browserName(agent),
 	};
+	const speed = readSpeed(event.cookies.get(SPEED_COOKIE));
 	return {
 		serves: (url) =>
 			URL.canParse(url) && new URL(url).origin === STREAMMUX_ORIGIN,
@@ -48,6 +50,7 @@ export function streamSearch(
 			"x-streammux-device": card.id,
 			"x-streammux-device-name": card.name,
 			"x-streammux-plays": card.plays,
+			...(speed && { "x-streammux-speed": speed }),
 		},
 		timeoutMs: SEARCH_TIMEOUT_MS,
 	};

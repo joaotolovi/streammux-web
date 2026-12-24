@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button } from "#lib/components/ui/button/index.js";
+	import { Spinner } from "#lib/components/ui/spinner/index.js";
 	import { m } from "#lib/i18n/index.js";
 	import type { PlayerInfo } from "#lib/player/info.js";
 	import type { AudioIssue } from "#lib/player/state/silent-audio.svelte.js";
@@ -22,6 +23,7 @@
 		minimized,
 		loading,
 		loadingLabel,
+		started,
 		fatalError,
 		silentAudioIssue,
 		videoDecodeIssue,
@@ -50,6 +52,8 @@
 		minimized: boolean;
 		loading: boolean;
 		loadingLabel: string;
+		/** The film was on screen: a wait keeps its picture. */
+		started: boolean;
 		fatalError: string | null;
 		silentAudioIssue: AudioIssue | null;
 		videoDecodeIssue: boolean;
@@ -68,7 +72,15 @@
 	} = $props();
 </script>
 
-{#if loading && !fatalError}
+{#if loading && started && !fatalError}
+  <div
+    class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+    role="status"
+    aria-label={loadingLabel}
+  >
+    <Spinner class="size-12 text-white drop-shadow-lg" />
+  </div>
+{:else if loading && !fatalError}
   <PlaybackLoading
     backdrop={poster}
     {logo}

@@ -20,6 +20,7 @@
 	import type { UiSettings } from "#lib/settings/ui-settings.js";
 	import { planMissing, streamToPlay } from "#lib/streammux/answer.js";
 	import PlanMissingHint from "#lib/streammux/plan-missing-hint.svelte";
+	import { createSearchAgain } from "#lib/streammux/search-again.svelte.js";
 	import { APPS_URL } from "#lib/streammux/site.js";
 	import { sync } from "#lib/sync/store.svelte.js";
 	import { createPickedLanguages } from "#lib/watch/picked-languages.svelte.js";
@@ -187,16 +188,18 @@
 		() => data.streams ?? undefined,
 		null as ResolvedStream[] | null,
 	);
-	let retried = $state(false);
 	const streamsQuery = $derived(
-		handed || !(retried || data.streams === null)
-			? undefined
-			: resolveStreams({ type, id }),
+		handed || data.streams !== null ? undefined : resolveStreams({ type, id }),
 	);
+	/** What a later search of this title came to. */
+	let searched = $state.raw<{ id: string; streams: ResolvedStream[] | null }>();
+	const later = $derived(searched?.id === id ? searched : undefined);
 	const streams = $derived(
-		streamsQuery
-			? (streamsQuery.current?.streams ?? null)
-			: loadedStreams.current,
+		later
+			? later.streams
+			: streamsQuery
+				? (streamsQuery.current?.streams ?? null)
+				: loadedStreams.current,
 	);
 	const autoStream = $derived(streamToPlay(streams));
 	const noPlan = $derived(planMissing(streams));
@@ -217,13 +220,46 @@
 	// spinning forever.
 	const streamsError = $derived(
 		!handed &&
-			(streamsQuery
-				? streamsQuery.error != null
-				: loadedStreams.ready && loadedStreams.current === null),
+			(later
+				? later.streams === null
+				: streamsQuery
+					? streamsQuery.error != null
+					: loadedStreams.ready && loadedStreams.current === null),
 	);
+	// A title that brought nothing is searched again before anybody hears of it.
+	const searchAgain = createSearchAgain({
+		title: () => id,
+		came: () => {
+			if (active || noPlan) {
+				return null;
+			}
+			return streamsError ? "failed" : streams && "nothing";
+		},
+		search: async () => {
+			const asked = id;
+			searched = { id: asked, streams: await searchStreams(asked) };
+		},
+	});
+
 	const resolving = $derived(
-		active ? !resumeKnown : !(streams || streamsError),
+		active ? !resumeKnown : !(streams || streamsError) || searchAgain.searching,
 	);
+	/** The title's streams now, whatever was answered before; null when StreamMux did not answer. */
+	async function searchStreams(videoId: string) {
+		try {
+			const query = resolveStreams({ type, id: videoId, fresh: true });
+			await query.refresh();
+			return query.current?.streams ?? null;
+		} catch {
+			return null;
+		}
+	}
+
+	/** Mid-film: the link the title plays from now. */
+	async function searchLink(): Promise<string | null> {
+		const found = await searchStreams(id);
+		return (found && streamToPlay(found)?.url) ?? null;
+	}
 	// Next episode: same <video> (Android's PiP) until its stream resolves.
 	const hold = createEpisodeHandoff({
 		id: () => id,
@@ -237,14 +273,6 @@
 		const url = new URL(location.href);
 		url.searchParams.delete("stream");
 		location.replace(url.href);
-	}
-
-	function retryStreams() {
-		if (streamsQuery) {
-			void streamsQuery.refresh();
-		} else {
-			retried = true;
-		}
 	}
 
 	// The chosen stream's label hints at a codec the browser can't decode for
@@ -491,7 +519,6 @@
 		trueEnd = false;
 		namedStream = null;
 		progressed = false;
-		retried = false;
 		return cancelUpNext;
 	});
 
@@ -602,6 +629,7 @@
         onProgress={progressReporter()}
         onEnded={() => reachedEnd(true)}
         onRetry={startOver}
+        searchAgain={searchLink}
         onOutro={() => reachedEnd(false)}
         onBack={goBack}
         onSubtitleAppearance={saveSubtitleAppearance}
@@ -637,7 +665,7 @@
         {m.watch_stream_error_body()}
       </p>
       <div class="flex flex-wrap items-center justify-center gap-2">
-        <Button onclick={retryStreams}>
+        <Button onclick={searchAgain.restart}>
           <RotateCcwIcon data-icon="inline-start" /> {m.common_try_again()}
         </Button>
       </div>

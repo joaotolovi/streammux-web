@@ -6,8 +6,11 @@ import { getRequestEvent } from "$app/server";
 
 const TIMEOUT_MS = 20_000;
 
-/** Asks StreamMux for the account's channels (or timetable) and hands it on. */
-export async function liveAnswer(path: string): Promise<Response> {
+/** Asks the account's StreamMux; null when the account has none. */
+export async function askStreamMux(
+	path: string,
+	method = "GET",
+): Promise<Response | null> {
 	const event = getRequestEvent();
 	const { registry } = await getRegistry();
 	const asking = streamSearch(event, event.locals.session?.accountKey ?? "");
@@ -15,12 +18,21 @@ export async function liveAnswer(path: string): Promise<Response> {
 		(entry) => entry.enabled && asking.serves(entry.baseUrl),
 	);
 	if (!addon) {
-		return Response.json({ playable: false, folders: [], channels: [] });
+		return null;
 	}
-	const answer = await pinnedFetch(`${addon.baseUrl}/${path}`, {
+	return await pinnedFetch(`${addon.baseUrl}/${path}`, {
+		method,
 		headers: asking.headers,
 		signal: AbortSignal.timeout(TIMEOUT_MS),
 	});
+}
+
+/** Hands on the account's channels, or their timetable. */
+export async function liveAnswer(path: string): Promise<Response> {
+	const answer = await askStreamMux(path);
+	if (!answer) {
+		return Response.json({ playable: false, folders: [], channels: [] });
+	}
 	if (!answer.ok) {
 		return new Response(null, { status: 502 });
 	}
