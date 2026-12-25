@@ -56,12 +56,34 @@ const KEEPS_UP = 0.95;
 const AHEAD_S = 40;
 const SURE_S = 8;
 const STOPPED_S = 4;
+/** Short stops that keep coming back are trouble too. */
+const STOPS = 3;
+const STOPS_WITHIN_MS = 120_000;
 /** A start or a jump waits for a new place of the file: no trouble yet. */
 const AFTER_JUMP_S = 15;
 const TOO_LONG_S = 25;
 const READY_MS = 8000;
 /** Room for the parts of a film that weigh more than the rest. */
 const MARGIN = 0.8;
+
+/** Counts the times the picture stood still, however briefly. */
+export function createStops() {
+	let stops: number[] = [];
+	return {
+		stopped(now: number, settledAt: number) {
+			if (now - settledAt >= AFTER_JUMP_S * 1000) {
+				stops.push(now);
+			}
+		},
+		often(now: number): boolean {
+			stops = stops.filter((at) => now - at <= STOPS_WITHIN_MS);
+			return stops.length >= STOPS;
+		},
+		forget() {
+			stops = [];
+		},
+	};
+}
 
 /** Judges, from the segments that arrive, whether the film is about to stop. */
 export function createWatch() {
@@ -195,6 +217,7 @@ interface Clock {
 	/** The last start or jump. */
 	settledAt: number;
 	started: boolean;
+	stops: ReturnType<typeof createStops>;
 }
 
 function createClock(video: HTMLVideoElement, signal: AbortSignal) {
@@ -202,15 +225,22 @@ function createClock(video: HTMLVideoElement, signal: AbortSignal) {
 		waitingSince: 0,
 		settledAt: performance.now(),
 		started: false,
+		stops: createStops(),
 	};
 	const on = (event: string, then: () => void) =>
 		video.addEventListener(event, then, { signal });
-	on("waiting", () => (clock.waitingSince ||= performance.now()));
+	on("waiting", () => {
+		if (!clock.waitingSince) {
+			clock.waitingSince = performance.now();
+			clock.stops.stopped(clock.waitingSince, clock.settledAt);
+		}
+	});
 	on("playing", () => {
 		clock.waitingSince = 0;
 		clock.started = true;
 	});
 	on("seeking", () => {
+		clock.stops.forget();
 		clock.waitingSince = 0;
 		clock.settledAt = performance.now();
 	});
@@ -454,7 +484,8 @@ function createForesight(
 			const held = heldSeconds(video);
 			return (
 				video.currentTime + held < video.duration - 2 &&
-				watch.worried(held, waited(), settled)
+				(clock.stops.often(performance.now()) ||
+					watch.worried(held, waited(), settled))
 			);
 		},
 	};
@@ -523,6 +554,7 @@ export function keepPlaying(
 		onPassed() {
 			changes += 1;
 			watch.forget();
+			clock.stops.forget();
 			clock.waitingSince = 0;
 			clock.settledAt = performance.now();
 			quietUntil = clock.settledAt + SETTLE_MS;

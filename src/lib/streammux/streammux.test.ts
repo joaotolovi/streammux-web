@@ -10,7 +10,7 @@ import { planMissing, streamToPlay } from "./answer.ts";
 import { closedRoute } from "./closed-routes.ts";
 import { onlyProfile } from "./first-profile.ts";
 import { createHlsRecovery, fitBuffer, hlsConfig, startFailed } from "./hls.ts";
-import { addressOf, createWatch } from "./keeper.ts";
+import { addressOf, createStops, createWatch } from "./keeper.ts";
 import {
 	createRetries,
 	createSpotter,
@@ -255,6 +255,21 @@ describe("a film the network or the browser hardly takes", () => {
 		expect(good.worried(0, 5, 10)).toBe(false);
 		expect(slow.worried(5, 0, 60)).toBe(true);
 		expect(createWatch().worried(5, 0, 60)).toBe(false);
+	});
+
+	it("is in trouble when short stops keep coming back", () => {
+		const stops = createStops();
+		stops.stopped(5000, 0); // still settling
+		stops.stopped(30_000, 0);
+		stops.stopped(60_000, 0);
+		expect(stops.often(60_000)).toBe(false);
+		stops.stopped(90_000, 0);
+		expect(stops.often(91_000)).toBe(true);
+		expect(stops.often(151_000)).toBe(false);
+		stops.stopped(152_000, 0);
+		expect(stops.often(152_000)).toBe(true);
+		stops.forget();
+		expect(stops.often(152_000)).toBe(false);
 	});
 
 	it("asks for what cures it", () => {
