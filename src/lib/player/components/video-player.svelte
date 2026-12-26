@@ -202,6 +202,8 @@
 			requestHeaders: () => requestHeaders,
 			startTime: () => startTime,
 			searchAgain: () => searchAgain?.() ?? Promise.resolve(null),
+			onPassed: () => captions.keep(),
+			onCaptions: (tracks) => captions.pickAgain(tracks),
 			fatalError: () => fatalError,
 			onLoad: resetForNewSource,
 			onFatal: (message) => {

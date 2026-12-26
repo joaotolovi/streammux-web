@@ -1,3 +1,4 @@
+import type { MediaPlaylist } from "hls.js";
 import type { AudioPreference } from "#lib/player/transmux-session.js";
 import { createPlayerMedia, type FixReason } from "./media.svelte.ts";
 import { createProgressReporter } from "./progress.svelte.ts";
@@ -22,6 +23,8 @@ export function createPlaybackDiagnostics(deps: {
 	requestHeaders?: () => Record<string, string> | undefined;
 	startTime?: () => number;
 	searchAgain?: () => Promise<string | null>;
+	onPassed?: () => void;
+	onCaptions?: (tracks: MediaPlaylist[]) => MediaPlaylist | undefined;
 	fatalError: () => string | null;
 	onLoad: () => void;
 	onFatal: (message: string) => void;
@@ -52,6 +55,8 @@ export function createPlaybackDiagnostics(deps: {
 		requestHeaders: deps.requestHeaders,
 		startTime: deps.startTime,
 		searchAgain: deps.searchAgain,
+		onPassed: deps.onPassed,
+		onCaptions: deps.onCaptions,
 	});
 
 	const silentAudio = createSilentAudioWatch({

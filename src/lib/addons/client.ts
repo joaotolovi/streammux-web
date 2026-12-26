@@ -1,3 +1,4 @@
+// biome-ignore-all lint/style/noExcessiveLinesPerFile: a few lines of ours in upstream's file
 import { pooledMap } from "#lib/core/pool.js";
 import { httpUrlOrNull } from "#lib/core/url.js";
 import { readJsonCapped, safeFetch } from "#lib/server/safe-fetch.js";
@@ -545,6 +546,17 @@ export class AddonClient {
 		return fallback;
 	}
 
+	/** Where the streams of a title are asked for. */
+	streamUrls(type: string, id: string): string[] {
+		return this.registry
+			.providersFor("stream", type, id)
+			.map((addon) =>
+				new URL(
+					buildResourceUrl(addon.baseUrl, { resource: "stream", type, id }),
+				).toString(),
+			);
+	}
+
 	async getStreams(
 		type: string,
 		id: string,
@@ -684,6 +696,10 @@ export class AddonClient {
 			ref.resource === "stream" && this.streamSearch?.serves(url.href)
 				? this.streamSearch
 				: undefined;
+		const held = await search?.held(url.href, ref.fresh);
+		if (held) {
+			return held;
+		}
 		Object.assign(headers, search?.headers);
 		const response = await safeFetch(
 			url.href,

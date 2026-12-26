@@ -14,6 +14,7 @@
 	import { backdropSrcset } from "#lib/core/images.js";
 	import { prefersReducedMotion } from "#lib/core/motion.js";
 	import { theme } from "#lib/settings/theme.svelte.js";
+	import TitleName from "#lib/streammux/title/title-name.svelte";
 	import ImdbRating from "./imdb-rating.svelte";
 
 	let {
@@ -34,6 +35,8 @@
 		headingLevel = 1,
 		actions,
 		overlay,
+		behind,
+		behindShows = false,
 	}: {
 		title: string;
 		logo?: string | null;
@@ -58,6 +61,9 @@
 		actions?: Snippet;
 		/** Rendered inside the hero `<section>` : e.g. carousel dots. */
 		overlay?: Snippet;
+		/** A trailer over the backdrop, under the scrims, and whether it is there to be seen. */
+		behind?: Snippet;
+		behindShows?: boolean;
 	} = $props();
 
 	const headingTag = $derived(`h${headingLevel}` as "h1" | "h2");
@@ -157,6 +163,12 @@
       {:else}
         <div class="size-full bg-linear-to-br from-muted to-background"></div>
       {/if}
+      {@render behind?.()}
+      </div>
+      <!-- Out of focus towards the foot, where the words are: more and more, so no line shows where it begins. -->
+      <div class={`transition-opacity duration-700 ${behindShows ? "opacity-0" : ""}`}>
+        <div class="absolute inset-0 mask-[linear-gradient(to_bottom,transparent_40%,black_70%)] backdrop-blur-[3px]"></div>
+        <div class="absolute inset-0 mask-[linear-gradient(to_bottom,transparent_58%,black_88%)] backdrop-blur-[9px]"></div>
       </div>
       <!-- Accent bloom rising from the lower-left, where the title sits. Sits
          BELOW the fade-to-background layers so the solid strip at the very
@@ -224,12 +236,7 @@
             >{title}</svelte:element
           >
         {:else}
-          <svelte:element
-            this={headingTag}
-            class="text-4xl font-bold tracking-tight text-balance drop-shadow-md lg:text-6xl"
-          >
-            {title}
-          </svelte:element>
+          <TitleName {title} tag={headingTag} />
         {/if}
 
         {#if flag || network || rating || year || runtime || genres.length > 0}

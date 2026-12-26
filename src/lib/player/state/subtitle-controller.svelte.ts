@@ -1,5 +1,5 @@
 import { languageMatches } from "#lib/player/format.js";
-import type { SubtitleTrack } from "#lib/player/types.js";
+import type { SubtitleOption, SubtitleTrack } from "#lib/player/types.js";
 import { createSubtitleCatalog } from "./subtitle-catalog.svelte.ts";
 import { createSubtitleSelection } from "./subtitle-selection.svelte.ts";
 import { createSubtitleShortcuts } from "./subtitle-shortcuts.svelte.ts";
@@ -36,7 +36,30 @@ export function createSubtitleController(deps: {
 		languageMatches,
 	});
 
+	let kept: SubtitleOption | undefined;
+	/** The film goes on in another link: a caption it carries is looked for again there. */
+	function keep() {
+		const { activeCaption } = selection.state;
+		kept = catalog.options.find(
+			(option) => option.embedded && option.key === activeCaption,
+		);
+	}
+	/** Which of the other link's captions, `tracks`, is the kept one. */
+	function pickAgain<Track extends { lang?: string; name: string }>(
+		tracks: readonly Track[],
+	): Track | undefined {
+		if (!kept) {
+			return;
+		}
+		const { lang, addonName } = kept;
+		kept = undefined;
+		const same = tracks.filter((track) => (track.lang ?? "") === lang);
+		return same.find((one) => one.name === addonName) ?? same[0];
+	}
+
 	return {
+		keep,
+		pickAgain,
 		get options() {
 			return catalog.options;
 		},

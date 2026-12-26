@@ -38,5 +38,10 @@ export function backdropSrcset(
 		return null;
 	}
 	const srcset = tmdbSrcset(url, BACKDROP_WIDTHS);
-	return srcset ? { srcset, sizes: "100vw" } : null;
+	if (!srcset) {
+		return null;
+	}
+	// TMDB makes one for screens of this size too, under a name of its own.
+	const large = url.replace(TMDB_IMAGE, "$1w1920_and_h1080_bestv2$3 1920w");
+	return { srcset: `${srcset}, ${large}`, sizes: "100vw" };
 }

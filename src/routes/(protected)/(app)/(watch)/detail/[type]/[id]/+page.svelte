@@ -14,6 +14,7 @@
 	import PlayIcon from "@lucide/svelte/icons/play";
 	import PlayCircleIcon from "@lucide/svelte/icons/play-circle";
 	import ShuffleIcon from "@lucide/svelte/icons/shuffle";
+	import { untrack } from "svelte";
 	import { toast } from "svelte-sonner";
 	import ScrollRail from "#lib/components/layout/scroll-rail.svelte";
 	import CastRow from "#lib/components/media/cast-row.svelte";
@@ -30,9 +31,17 @@
 	import { pageTitle } from "#lib/core/title.svelte.js";
 	import { getLocale, m } from "#lib/i18n/index.js";
 	import { libraryIds } from "#lib/library/library.remote.js";
+	import { theme } from "#lib/settings/theme.svelte.js";
 	import { planMissing, streamToPlay } from "#lib/streammux/answer.js";
 	import PlanMissingHint from "#lib/streammux/plan-missing-hint.svelte";
 	import { speedTest } from "#lib/streammux/speed-test.svelte.js";
+	import Behind from "#lib/streammux/title/behind.svelte";
+	import {
+		FilmBehind,
+		playsBehind,
+	} from "#lib/streammux/title/behind.svelte.js";
+	import PicturePromised from "#lib/streammux/title/picture-promised.svelte";
+	import { trailersBehind } from "#lib/streammux/title/trailer.remote.js";
 	import { sync } from "#lib/sync/store.svelte.js";
 	import { cn } from "#lib/utils.js";
 	import {
@@ -236,8 +245,45 @@
 
 	const runtimeMs = $derived(parseRuntimeMs(meta?.runtime));
 
+	// What plays by itself behind the page: a trailer, or a piece of the film.
+	const film = new FilmBehind();
+	let filmFailed = $state(false);
+	let behindShows = $state(false);
+	const behind = $derived(
+		ctaWarmed && ctaVideoId && !trailerId
+			? playsBehind(theme.current.behindTitle)
+			: "nothing",
+	);
+	const wantsFilm = $derived(behind === "film" && !filmFailed);
+	const trailersQuery = $derived(
+		behind === "trailer" || (behind === "film" && filmFailed)
+			? trailersBehind({ type, id })
+			: undefined,
+	);
+	$effect(() => {
+		void id;
+		filmFailed = false;
+	});
+	$effect(() => {
+		if (!(wantsFilm && ctaVideoId && speedTest.ready)) {
+			return;
+		}
+		film.open(
+			type,
+			ctaVideoId,
+			untrack(() => resumeSeconds(ctaVideoId)),
+		);
+		return () => film.close();
+	});
+	function resumeSeconds(videoId: string) {
+		const seen = progress[videoId];
+		return seen && !seen.completed && runtimeMs
+			? Math.round((seen.fraction * runtimeMs) / 1000)
+			: 0;
+	}
+
 	const ctaStreamsResult = $derived(
-		ctaWarmed && ctaVideoId && speedTest.ready
+		ctaWarmed && ctaVideoId && speedTest.ready && (!wantsFilm || film.asked)
 			? resolveStreams({ type, id: ctaVideoId })
 			: undefined,
 	);
@@ -259,6 +305,7 @@
 			!ctaStreamsResult?.current &&
 			!ctaStreamsResult?.error,
 	);
+	const promised = $derived(streamToPlay(ctaStreamsResult?.current?.streams));
 	const noPlan = $derived(planMissing(ctaStreamsResult?.current?.streams));
 	// Back from the site with a plan, Play unlocks by itself.
 	$effect(() => {
@@ -457,7 +504,16 @@
                     ? m.watch_flag_watched()
                     : null
                 : seriesFlag}
+            {behindShows}
         >
+            {#snippet behind()}
+                <Behind
+                    film={wantsFilm ? film.url : null}
+                    trailers={trailersQuery?.current ?? []}
+                    bind:showing={behindShows}
+                    onFilmFailed={() => (filmFailed = true)}
+                />
+            {/snippet}
             {#snippet actions()}
                 {#if noPlan && primaryLabel}
                     <Button
@@ -593,6 +649,9 @@
                         />
                         {m.common_mark_all_watched()}
                     </Button>
+                {/if}
+                {#if promised && !noPlan}
+                    <PicturePromised stream={promised} country={details.country} />
                 {/if}
                 {#if noPlan}
                     <p id="no-plan" class="basis-full text-sm text-foreground/80">

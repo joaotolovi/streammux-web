@@ -5,6 +5,7 @@ import type { NuvioBackend } from "#lib/nuvio/backend.js";
 import { BROWSER_COOKIE, browserName, readCard } from "./abilities.ts";
 import { STREAMMUX_ORIGIN, STREAMMUX_URL } from "./origin.ts";
 import { readSpeed, SPEED_COOKIE } from "./speed.ts";
+import { heldSearch } from "./title/open.ts";
 
 /** The one place accounts of this app live. */
 export const STREAMMUX: NuvioBackend = {
@@ -18,6 +19,10 @@ export interface StreamSearch {
 	serves: (url: string) => boolean;
 	headers: Record<string, string>;
 	timeoutMs: number;
+	/** Names a search of this browser. */
+	keyOf: (url: string) => string;
+	/** The answer an open page already waits for. */
+	held: (url: string, fresh?: boolean) => Promise<unknown> | null;
 }
 
 // StreamMux may answer only once it knows a source good enough to play.
@@ -42,6 +47,7 @@ export function streamSearch(
 		name: browserName(agent),
 	};
 	const speed = readSpeed(event.cookies.get(SPEED_COOKIE));
+	const keyOf = (url: string) => `${card.id} ${url}`;
 	return {
 		serves: (url) =>
 			URL.canParse(url) && new URL(url).origin === STREAMMUX_ORIGIN,
@@ -53,5 +59,7 @@ export function streamSearch(
 			...(speed && { "x-streammux-speed": speed }),
 		},
 		timeoutMs: SEARCH_TIMEOUT_MS,
+		keyOf,
+		held: (url, fresh) => (fresh ? null : heldSearch(keyOf(url))),
 	};
 }

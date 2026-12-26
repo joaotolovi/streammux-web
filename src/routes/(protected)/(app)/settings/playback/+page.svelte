@@ -11,6 +11,7 @@
 	import { getSettingsUpdate } from "#lib/settings/save-context.js";
 	import { theme } from "#lib/settings/theme.svelte.js";
 	import {
+		BEHIND_TITLE,
 		SUBTITLE_COLORS,
 		type UiSettings,
 		UP_NEXT_SECONDS,
@@ -32,6 +33,11 @@
 	];
 
 	const subtitleColors = SUBTITLE_COLORS;
+	const behindLabels: Record<UiSettings["behindTitle"], string> = {
+		trailer: m.smx_behind_trailer(),
+		film: m.smx_behind_film(),
+		nothing: m.smx_behind_nothing(),
+	};
 
 	// Stored as ISO 639-2 codes, named in the viewer's locale by `Intl` (from
 	// the matching ISO 639-1 code). Capitalised: fr / es name them lowercase.
@@ -108,6 +114,25 @@
 
 <div class="flex flex-col gap-8">
   <SettingsGroup title={m.settings_group_player()}>
+    <SettingsRow label={m.smx_behind()} labelId="behind-label" hint={m.smx_behind_sub()}>
+      <Select.Root
+        type="single"
+        value={theme.current.behindTitle}
+        onValueChange={(value) =>
+          update({ behindTitle: value as UiSettings["behindTitle"] })}
+      >
+        <Select.Trigger aria-labelledby="behind-label" class="w-full">
+          {behindLabels[theme.current.behindTitle]}
+        </Select.Trigger>
+        <Select.Content>
+          {#each BEHIND_TITLE as option (option)}
+            <Select.Item value={option} label={behindLabels[option]}
+              >{behindLabels[option]}</Select.Item
+            >
+          {/each}
+        </Select.Content>
+      </Select.Root>
+    </SettingsRow>
     <SettingsRow inline label={m.settings_autoplay()} hint={m.settings_autoplay_hint()}>
       <Switch
         checked={theme.current.autoPlayNext}

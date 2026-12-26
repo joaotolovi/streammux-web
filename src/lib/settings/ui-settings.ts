@@ -78,6 +78,9 @@ export const WATCH_REGIONS = [
 ] as const;
 export type WatchRegion = (typeof WATCH_REGIONS)[number];
 
+/** `film`: a piece of the film itself, from StreamMux. */
+export const BEHIND_TITLE = ["trailer", "film", "nothing"] as const;
+
 export const UP_NEXT_SECONDS = [5, 10, 15, 30] as const;
 
 export const uiSettingsSchema = v.object({
@@ -86,6 +89,8 @@ export const uiSettingsSchema = v.object({
 	accent: v.fallback(v.picklist(ACCENTS), "violet"),
 	autoPlayNext: v.fallback(v.boolean(), true),
 	/** How long the up-next card counts down before playing the next episode. */
+	/** What plays by itself behind the page of a title. */
+	behindTitle: v.fallback(v.picklist(BEHIND_TITLE), "trailer"),
 	upNextSeconds: v.fallback(v.picklist(UP_NEXT_SECONDS), 10),
 	/** Skip the intro, and the credits to the next episode, when segment data has them. */
 	autoSkipSegments: v.fallback(v.boolean(), false),
@@ -137,6 +142,7 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
 	darkStyle: "dim",
 	accent: "violet",
 	autoPlayNext: true,
+	behindTitle: "trailer",
 	upNextSeconds: 10,
 	autoSkipSegments: false,
 	touchGestures: true,

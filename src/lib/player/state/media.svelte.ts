@@ -1,4 +1,5 @@
 import type Hls from "hls.js";
+import type { MediaPlaylist } from "hls.js";
 import { untrack } from "svelte";
 import { m } from "#lib/i18n/index.js";
 import { preferredTrackIndex } from "#lib/player/audio-language.js";
@@ -40,6 +41,9 @@ interface MediaDeps {
 	startTime?: () => number;
 	/** Searches the title again: the link it plays from now. */
 	searchAgain?: () => Promise<string | null>;
+	/** The same film goes on in another link, and then: which of its captions was picked. */
+	onPassed?: () => void;
+	onCaptions?: (tracks: MediaPlaylist[]) => MediaPlaylist | undefined;
 }
 
 type AudioTrackList = AudioTrackOption[];
@@ -50,6 +54,7 @@ interface AttachHooks {
 	onHls: (instance: Hls | null) => void;
 	/** The same film goes on in another link, whose tracks are new. */
 	onPassed: () => void;
+	onCaptions: (tracks: MediaPlaylist[]) => MediaPlaylist | undefined;
 	searchAgain: () => Promise<string | null>;
 }
 
@@ -177,6 +182,17 @@ function attachHls(
 					instance.audioTrack,
 				);
 			instance.on(HlsClass.Events.AUDIO_TRACKS_UPDATED, syncAudio);
+			instance.on(HlsClass.Events.MANIFEST_PARSED, (_event, data) => {
+				const picked = hooks.onCaptions(data.subtitleTracks);
+				instance.config.subtitlePreference = picked && {
+					lang: picked.lang,
+					name: picked.name,
+				};
+			});
+			instance.on(HlsClass.Events.SUBTITLE_TRACKS_UPDATED, () => {
+				// It has chosen by now: turned off later, a caption stays off.
+				instance.config.subtitlePreference = undefined;
+			});
 			instance.on(HlsClass.Events.AUDIO_TRACK_SWITCHED, syncAudio);
 			hooks.onHls(instance);
 			cleanup = () => {
@@ -430,8 +446,11 @@ export function createPlayerMedia(deps: MediaDeps) {
 			}
 			applyPreference(tracks, active);
 		},
-		onPassed: () =>
-			sound.keep(audioTracks.find((track) => track.id === activeAudioTrack)),
+		onPassed: () => {
+			sound.keep(audioTracks.find((track) => track.id === activeAudioTrack));
+			deps.onPassed?.();
+		},
+		onCaptions: (tracks) => deps.onCaptions?.(tracks),
 		onHls: (instance) => {
 			hls = instance;
 		},

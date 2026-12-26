@@ -133,7 +133,7 @@ export function createSubtitleCatalog(deps: {
 
 	const embedded = createEmbeddedTracks(deps.video);
 
-	const options = $derived([
+	const options: SubtitleOption[] = $derived([
 		...embedded.list.map((entry) => entry.option),
 		...addonOptions,
 	]);
